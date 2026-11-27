@@ -8,9 +8,10 @@
 - Pushed initial commit to `origin/main`.
 - Documented agent rules in `AGENTS.md`.
 - Scaffolded Expo TypeScript app, set name to "Dead Drop Vault" and slug to "dead-drop-vault", merged .gitignore.
+- Configured Expo Router, navigation packages, folder structure (`src/{components,hooks,services,storage,theme,types}`), root layout, and entry screen.
 
 ## Blocked / notes
 - None.
 
 ## Next
-- Configure Expo Router and folder structure.
+- Add dark theme tokens (`src/theme/index.ts`).
