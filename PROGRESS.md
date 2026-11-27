@@ -7,9 +7,10 @@
 - Created `.gitignore` and `README.md` stub.
 - Pushed initial commit to `origin/main`.
 - Documented agent rules in `AGENTS.md`.
+- Scaffolded Expo TypeScript app, set name to "Dead Drop Vault" and slug to "dead-drop-vault", merged .gitignore.
 
 ## Blocked / notes
 - None.
 
 ## Next
-- Initialize React Native (Expo, TypeScript) project structure.
+- Configure Expo Router and folder structure.
