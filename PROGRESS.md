@@ -17,9 +17,10 @@
 - Added comprehensive run instructions to README.md covering prerequisites, npm install, npx expo start, Expo Go on Android, and project structure.
 - Added StatusPill component (`src/components/StatusPill.tsx`) reflecting locked/unlocked state with "LOCKED · SHAKE TWICE TO WAKE" and "UNLOCKED" status text.
 - Added NoteCard component (`src/components/NoteCard.tsx`) displaying note title, categorized tag chip, timestamp, and masked body with placeholder bars/dots and reduced opacity when locked, and readable body when unlocked.
+- Rendered note list on Vault screen (`app/index.tsx`) using FlatList, StatusPill, and NoteCard with default locked state, header displaying app name, pull-to-refresh, and empty state.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` using `--legacy-peer-deps` due to react 19.3.0 / react-dom upstream peer constraints.
 
 ## Next
-- Render note list on Vault screen (`app/index.tsx`).
+- Add lock state context (`src/hooks/LockContext.tsx`).
