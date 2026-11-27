@@ -9,9 +9,10 @@
 - Documented agent rules in `AGENTS.md`.
 - Scaffolded Expo TypeScript app, set name to "Dead Drop Vault" and slug to "dead-drop-vault", merged .gitignore.
 - Configured Expo Router, navigation packages, folder structure (`src/{components,hooks,services,storage,theme,types}`), root layout, and entry screen.
+- Added dark theme tokens (`src/theme/index.ts`) with near-black background, muted surfaces, accent, subtle text, danger colors, spacing, radii, font sizes, and applied background to root layout.
 
 ## Blocked / notes
 - None.
 
 ## Next
-- Add dark theme tokens (`src/theme/index.ts`).
+- Add Note type and categories (`src/types/note.ts`).
