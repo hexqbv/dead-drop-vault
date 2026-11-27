@@ -10,9 +10,10 @@
 - Scaffolded Expo TypeScript app, set name to "Dead Drop Vault" and slug to "dead-drop-vault", merged .gitignore.
 - Configured Expo Router, navigation packages, folder structure (`src/{components,hooks,services,storage,theme,types}`), root layout, and entry screen.
 - Added dark theme tokens (`src/theme/index.ts`) with near-black background, muted surfaces, accent, subtle text, danger colors, spacing, radii, font sizes, and applied background to root layout.
+- Added Note type and categories (`src/types/note.ts`) with Note interface {id, title, tag, body, createdAt, updatedAt} and Field | Cue | Check-in | Code tags.
 
 ## Blocked / notes
 - None.
 
 ## Next
-- Add Note type and categories (`src/types/note.ts`).
+- Add AsyncStorage note CRUD layer (`src/storage/notes.ts`).
