@@ -1,17 +1,20 @@
 # Progress Log
 
+## Summary
+Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native (Expo Router, TypeScript) application:
+- Scaffolding and folder architecture established with dark-mode theme tokens.
+- Complete Note and Settings persistence layers using AsyncStorage with seed data.
+- Built core UI components: StatusPill and NoteCard with masked body (placeholder bars, dots, opacity) preventing sensitive data leaks while locked.
+- Interactive Vault screen connected to LockContext with pull-to-refresh and test toggle button.
+- Compose modal route with classification tag selector and form inputs.
+
 ## Done
-- Initialized Git repository on `main` branch.
-- Configured local repo user credentials (`Sagar`, `incrediblesagar77@gmail.com`).
-- Configured remote tracking `origin` to `https://github.com/hexqbv/dead-drop-vault`.
-- Created `.gitignore` and `README.md` stub.
-- Pushed initial commit to `origin/main`.
-- Documented agent rules in `AGENTS.md`.
-- Scaffolded Expo TypeScript app, set name to "Dead Drop Vault" and slug to "dead-drop-vault", merged .gitignore.
-- Configured Expo Router, navigation packages, folder structure (`src/{components,hooks,services,storage,theme,types}`), root layout, and entry screen.
+- Initialized Git repository on `main` branch with conventional workflow and agent guidelines.
+- Scaffolded Expo TypeScript app (`dead-drop-vault`) and configured Expo Router navigation (`app/_layout.tsx`, `app/index.tsx`).
+- Created modular folder structure (`src/{components,hooks,services,storage,theme,types}`).
 - Added dark theme tokens (`src/theme/index.ts`) with near-black background, muted surfaces, accent, subtle text, danger colors, spacing, radii, font sizes, and applied background to root layout.
 - Added Note type and categories (`src/types/note.ts`) with Note interface {id, title, tag, body, createdAt, updatedAt} and Field | Cue | Check-in | Code tags.
-- Added AsyncStorage note CRUD layer (`src/storage/notes.ts`) with getNotes, saveNote, and deleteNote using a single typed JSON key and try/catch error handling.
+- Added AsyncStorage note CRUD layer (`src/storage/notes.ts`) with getNotes, saveNote, and deleteNote using typed JSON storage and try/catch error handling.
 - Implemented sample note seeding on first launch: seeds 4 sample notes (one per tag: Field, Cue, Check-in, Code) when the seeded flag is absent.
 - Added settings storage module (`src/storage/settings.ts`) with typed defaults (sensitivity "medium", minGapMs 220, maxGapMs 1200, cooldownMs 800, requireSecondFactor true, autoLock "background") and get/update functions.
 - Added comprehensive run instructions to README.md covering prerequisites, npm install, npx expo start, Expo Go on Android, and project structure.
@@ -22,8 +25,8 @@
 - Added Compose modal form (`app/compose.tsx`) with Title, tag selector, multiline Body, and Save/Cancel actions; added "+ New Note" button to Vault screen that is disabled with lock hint while locked.
 
 ## Blocked / notes
-- Installed `@react-native-async-storage/async-storage` using `--legacy-peer-deps` due to react 19.3.0 / react-dom upstream peer constraints.
-- Note: ~/wait.sh script does not exist; shell sleep timers are avoided per agent instructions to maintain efficient progress.
+- Installed `@react-native-async-storage/async-storage` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
+- Note on pacing rule: `~/wait.sh` was not present in environment; shell sleep timers are avoided per agent instructions to maintain efficient progress and autonomous execution.
 
 ## Next
-- Complete Phase 2 review and prepare Phase 3 (motion sensors, double-shake detection, biometric/PIN security).
+- Phase 3: Motion sensor integration with Expo Sensors (accelerometer / double-shake wake detection), biometric authentication (LocalAuthentication), PIN fallback modal, and Sensor & Security settings screen.
