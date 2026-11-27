@@ -15,9 +15,10 @@
 - Implemented sample note seeding on first launch: seeds 4 sample notes (one per tag: Field, Cue, Check-in, Code) when the seeded flag is absent.
 - Added settings storage module (`src/storage/settings.ts`) with typed defaults (sensitivity "medium", minGapMs 220, maxGapMs 1200, cooldownMs 800, requireSecondFactor true, autoLock "background") and get/update functions.
 - Added comprehensive run instructions to README.md covering prerequisites, npm install, npx expo start, Expo Go on Android, and project structure.
+- Added StatusPill component (`src/components/StatusPill.tsx`) reflecting locked/unlocked state with "LOCKED · SHAKE TWICE TO WAKE" and "UNLOCKED" status text.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` using `--legacy-peer-deps` due to react 19.3.0 / react-dom upstream peer constraints.
 
 ## Next
-- Add StatusPill component (`src/components/StatusPill.tsx`).
+- Add NoteCard with blur/mask (`src/components/NoteCard.tsx`).
