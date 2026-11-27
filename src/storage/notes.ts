@@ -2,9 +2,61 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Note } from '../types/note';
 
 const NOTES_STORAGE_KEY = '@dead_drop_vault_notes';
+const SEEDED_FLAG_KEY = '@dead_drop_vault_seeded';
+
+export const SAMPLE_NOTES: Note[] = [
+  {
+    id: 'sample-field-1',
+    title: 'Sector 7 Observation Post',
+    tag: 'Field',
+    body: 'Maintain line of sight on eastern perimeter waypoint. Report movement every 45 minutes.',
+    createdAt: 1732750000000,
+    updatedAt: 1732750000000,
+  },
+  {
+    id: 'sample-cue-1',
+    title: 'Signal Protocol Charlie',
+    tag: 'Cue',
+    body: 'Two short acoustic taps at the northern fence line signals courier handover.',
+    createdAt: 1732753600000,
+    updatedAt: 1732753600000,
+  },
+  {
+    id: 'sample-checkin-1',
+    title: 'Midnight Relay Status',
+    tag: 'Check-in',
+    body: 'Primary node active, power reserves nominal at 92%. Next sync window opens at 0400 hrs.',
+    createdAt: 1732757200000,
+    updatedAt: 1732757200000,
+  },
+  {
+    id: 'sample-code-1',
+    title: 'Cipher Key Fragment Beta',
+    tag: 'Code',
+    body: '0x9F4C-7E21-A890-DD42 // Rotate key every 72 hours following blackout procedure.',
+    createdAt: 1732760800000,
+    updatedAt: 1732760800000,
+  },
+];
+
+export async function seedSampleNotesIfNeeded(): Promise<void> {
+  try {
+    const isSeeded = await AsyncStorage.getItem(SEEDED_FLAG_KEY);
+    if (!isSeeded) {
+      const existingRaw = await AsyncStorage.getItem(NOTES_STORAGE_KEY);
+      if (!existingRaw) {
+        await AsyncStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(SAMPLE_NOTES));
+      }
+      await AsyncStorage.setItem(SEEDED_FLAG_KEY, 'true');
+    }
+  } catch (error) {
+    console.error('Failed to seed sample notes:', error);
+  }
+}
 
 export async function getNotes(): Promise<Note[]> {
   try {
+    await seedSampleNotesIfNeeded();
     const raw = await AsyncStorage.getItem(NOTES_STORAGE_KEY);
     if (!raw) {
       return [];
