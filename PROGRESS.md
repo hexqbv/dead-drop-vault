@@ -11,9 +11,10 @@
 - Configured Expo Router, navigation packages, folder structure (`src/{components,hooks,services,storage,theme,types}`), root layout, and entry screen.
 - Added dark theme tokens (`src/theme/index.ts`) with near-black background, muted surfaces, accent, subtle text, danger colors, spacing, radii, font sizes, and applied background to root layout.
 - Added Note type and categories (`src/types/note.ts`) with Note interface {id, title, tag, body, createdAt, updatedAt} and Field | Cue | Check-in | Code tags.
+- Added AsyncStorage note CRUD layer (`src/storage/notes.ts`) with getNotes, saveNote, and deleteNote using a single typed JSON key and try/catch error handling.
 
 ## Blocked / notes
-- None.
+- Installed `@react-native-async-storage/async-storage` using `--legacy-peer-deps` due to react 19.3.0 / react-dom upstream peer constraints.
 
 ## Next
-- Add AsyncStorage note CRUD layer (`src/storage/notes.ts`).
+- Seed sample notes on first launch.
