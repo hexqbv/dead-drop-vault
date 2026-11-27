@@ -1,0 +1,248 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '../src/theme';
+import { NoteTag, NOTE_TAGS } from '../src/types/note';
+
+export default function ComposeModal() {
+  const router = useRouter();
+  const [title, setTitle] = useState('');
+  const [tag, setTag] = useState<NoteTag>('Field');
+  const [body, setBody] = useState('');
+
+  const handleSave = () => {
+    // Save only navigates back for now as specified
+    router.back();
+  };
+
+  const handleCancel = () => {
+    router.back();
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoid}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={styles.header}>
+          <TouchableOpacity onPress={handleCancel} style={styles.headerButton}>
+            <Text style={styles.cancelText}>Cancel</Text>
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>New Field Note</Text>
+          <TouchableOpacity onPress={handleSave} style={styles.headerButton}>
+            <Text style={styles.saveText}>Save</Text>
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.label}>CLASSIFICATION TAG</Text>
+          <View style={styles.tagSelector}>
+            {NOTE_TAGS.map((t) => {
+              const isSelected = t === tag;
+              return (
+                <TouchableOpacity
+                  key={t}
+                  onPress={() => setTag(t)}
+                  style={[
+                    styles.tagChip,
+                    isSelected ? styles.tagChipActive : styles.tagChipInactive,
+                  ]}
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={[
+                      styles.tagChipText,
+                      isSelected ? styles.tagChipTextActive : styles.tagChipTextInactive,
+                    ]}
+                  >
+                    {t}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={styles.label}>NOTE TITLE</Text>
+          <TextInput
+            style={styles.titleInput}
+            placeholder="Field code or identifier"
+            placeholderTextColor={theme.colors.textMuted}
+            value={title}
+            onChangeText={setTitle}
+            maxLength={60}
+          />
+
+          <Text style={styles.label}>PAYLOAD / CONTENT</Text>
+          <TextInput
+            style={styles.bodyInput}
+            placeholder="Enter encrypted or sensitive field notes..."
+            placeholderTextColor={theme.colors.textMuted}
+            value={body}
+            onChangeText={setBody}
+            multiline
+            numberOfLines={8}
+            textAlignVertical="top"
+          />
+
+          <View style={styles.buttonRow}>
+            <TouchableOpacity
+              style={styles.actionCancelButton}
+              onPress={handleCancel}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.actionCancelText}>Discard</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionSaveButton}
+              onPress={handleSave}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.actionSaveText}>Store Note</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+  keyboardAvoid: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  headerTitle: {
+    fontSize: theme.fontSizes.md,
+    fontWeight: '700',
+    color: theme.colors.text,
+  },
+  headerButton: {
+    paddingVertical: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.sm,
+  },
+  cancelText: {
+    color: theme.colors.textSubtle,
+    fontSize: theme.fontSizes.sm,
+  },
+  saveText: {
+    color: theme.colors.accent,
+    fontSize: theme.fontSizes.sm,
+    fontWeight: '700',
+  },
+  content: {
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+  },
+  label: {
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    color: theme.colors.textMuted,
+    marginTop: theme.spacing.sm,
+  },
+  tagSelector: {
+    flexDirection: 'row',
+    gap: theme.spacing.xs,
+    flexWrap: 'wrap',
+  },
+  tagChip: {
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.xs,
+    borderRadius: theme.radii.full,
+    borderWidth: 1,
+  },
+  tagChipActive: {
+    backgroundColor: '#0c4a6e',
+    borderColor: theme.colors.accent,
+  },
+  tagChipInactive: {
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+  },
+  tagChipText: {
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '600',
+  },
+  tagChipTextActive: {
+    color: theme.colors.accent,
+  },
+  tagChipTextInactive: {
+    color: theme.colors.textSubtle,
+  },
+  titleInput: {
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radii.md,
+    padding: theme.spacing.md,
+    color: theme.colors.text,
+    fontSize: theme.fontSizes.md,
+  },
+  bodyInput: {
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radii.md,
+    padding: theme.spacing.md,
+    color: theme.colors.text,
+    fontSize: theme.fontSizes.sm,
+    minHeight: 180,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.md,
+    marginTop: theme.spacing.lg,
+  },
+  actionCancelButton: {
+    flex: 1,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    paddingVertical: theme.spacing.md,
+    borderRadius: theme.radii.md,
+    alignItems: 'center',
+  },
+  actionCancelText: {
+    color: theme.colors.textSubtle,
+    fontWeight: '600',
+    fontSize: theme.fontSizes.sm,
+  },
+  actionSaveButton: {
+    flex: 1,
+    backgroundColor: theme.colors.accentMuted,
+    borderWidth: 1,
+    borderColor: theme.colors.accent,
+    paddingVertical: theme.spacing.md,
+    borderRadius: theme.radii.md,
+    alignItems: 'center',
+  },
+  actionSaveText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: theme.fontSizes.sm,
+  },
+});

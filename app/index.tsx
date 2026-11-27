@@ -8,6 +8,7 @@ import {
   RefreshControl,
   TouchableOpacity,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '../src/theme';
 import { Note } from '../src/types/note';
@@ -17,6 +18,7 @@ import { NoteCard } from '../src/components/NoteCard';
 import { useLock } from '../src/hooks/LockContext';
 
 export default function VaultScreen() {
+  const router = useRouter();
   const { isUnlocked, unlock, lock } = useLock();
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,7 +62,41 @@ export default function VaultScreen() {
               <Text style={styles.testToggleText}>Toggle lock (test)</Text>
             </TouchableOpacity>
           </View>
-          <StatusPill locked={!isUnlocked} />
+
+          <View style={styles.actionRow}>
+            <StatusPill locked={!isUnlocked} />
+
+            <TouchableOpacity
+              style={[
+                styles.composeButton,
+                !isUnlocked ? styles.composeButtonDisabled : styles.composeButtonEnabled,
+              ]}
+              onPress={() => {
+                if (isUnlocked) {
+                  router.push('/compose');
+                }
+              }}
+              disabled={!isUnlocked}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[
+                  styles.composeButtonText,
+                  !isUnlocked
+                    ? styles.composeButtonTextDisabled
+                    : styles.composeButtonTextEnabled,
+                ]}
+              >
+                + New Note
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {!isUnlocked && (
+            <Text style={styles.lockHint}>
+              Vault is locked. Unlock to create or view sensitive field notes.
+            </Text>
+          )}
         </View>
 
         {loading ? (
@@ -142,6 +178,42 @@ const styles = StyleSheet.create({
     color: theme.colors.accent,
     fontSize: theme.fontSizes.xs,
     fontWeight: '600',
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  composeButton: {
+    paddingVertical: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.radii.full,
+    borderWidth: 1,
+  },
+  composeButtonEnabled: {
+    backgroundColor: '#0c4a6e',
+    borderColor: theme.colors.accent,
+  },
+  composeButtonDisabled: {
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+    opacity: 0.5,
+  },
+  composeButtonText: {
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  composeButtonTextEnabled: {
+    color: theme.colors.accent,
+  },
+  composeButtonTextDisabled: {
+    color: theme.colors.textMuted,
+  },
+  lockHint: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.textMuted,
+    fontStyle: 'italic',
   },
   listContent: {
     padding: theme.spacing.md,

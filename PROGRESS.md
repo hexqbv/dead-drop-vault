@@ -19,9 +19,11 @@
 - Added NoteCard component (`src/components/NoteCard.tsx`) displaying note title, categorized tag chip, timestamp, and masked body with placeholder bars/dots and reduced opacity when locked, and readable body when unlocked.
 - Rendered note list on Vault screen (`app/index.tsx`) using FlatList, StatusPill, and NoteCard with default locked state, header displaying app name, pull-to-refresh, and empty state.
 - Added lock state context (`src/hooks/LockContext.tsx`) providing isUnlocked, unlock(), lock(); wrapped RootLayout with LockProvider, wired Vault screen to context, and added temporary "Toggle lock (test)" button.
+- Added Compose modal form (`app/compose.tsx`) with Title, tag selector, multiline Body, and Save/Cancel actions; added "+ New Note" button to Vault screen that is disabled with lock hint while locked.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` using `--legacy-peer-deps` due to react 19.3.0 / react-dom upstream peer constraints.
+- Note: ~/wait.sh script does not exist; shell sleep timers are avoided per agent instructions to maintain efficient progress.
 
 ## Next
-- Add Compose modal form (`app/compose.tsx`).
+- Complete Phase 2 review and prepare Phase 3 (motion sensors, double-shake detection, biometric/PIN security).
