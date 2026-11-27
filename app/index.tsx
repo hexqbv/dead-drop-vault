@@ -6,6 +6,7 @@ import {
   FlatList,
   ActivityIndicator,
   RefreshControl,
+  TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '../src/theme';
@@ -13,12 +14,13 @@ import { Note } from '../src/types/note';
 import { getNotes } from '../src/storage/notes';
 import { StatusPill } from '../src/components/StatusPill';
 import { NoteCard } from '../src/components/NoteCard';
+import { useLock } from '../src/hooks/LockContext';
 
 export default function VaultScreen() {
+  const { isUnlocked, unlock, lock } = useLock();
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [locked] = useState(true);
 
   const loadVaultNotes = useCallback(async () => {
     try {
@@ -45,11 +47,20 @@ export default function VaultScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <View style={styles.container}>
         <View style={styles.header}>
-          <View>
-            <Text style={styles.headerSubtitle}>SECURE FIELD REPOSITORY</Text>
-            <Text style={styles.headerTitle}>Dead Drop Vault</Text>
+          <View style={styles.headerTop}>
+            <View>
+              <Text style={styles.headerSubtitle}>SECURE FIELD REPOSITORY</Text>
+              <Text style={styles.headerTitle}>Dead Drop Vault</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.testToggleButton}
+              onPress={() => (isUnlocked ? lock() : unlock())}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.testToggleText}>Toggle lock (test)</Text>
+            </TouchableOpacity>
           </View>
-          <StatusPill locked={locked} />
+          <StatusPill locked={!isUnlocked} />
         </View>
 
         {loading ? (
@@ -60,7 +71,7 @@ export default function VaultScreen() {
           <FlatList
             data={notes}
             keyExtractor={(item) => item.id}
-            renderItem={({ item }) => <NoteCard note={item} locked={locked} />}
+            renderItem={({ item }) => <NoteCard note={item} locked={!isUnlocked} />}
             contentContainerStyle={styles.listContent}
             refreshControl={
               <RefreshControl
@@ -101,6 +112,11 @@ const styles = StyleSheet.create({
     borderBottomColor: theme.colors.border,
     gap: theme.spacing.sm,
   },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
   headerSubtitle: {
     fontSize: theme.fontSizes.xs,
     letterSpacing: 1.5,
@@ -112,6 +128,20 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: theme.colors.text,
     letterSpacing: -0.5,
+  },
+  testToggleButton: {
+    backgroundColor: theme.colors.surfaceMuted,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radii.xs,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    alignSelf: 'flex-start',
+  },
+  testToggleText: {
+    color: theme.colors.accent,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '600',
   },
   listContent: {
     padding: theme.spacing.md,
