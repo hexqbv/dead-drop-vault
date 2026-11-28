@@ -16,7 +16,7 @@ import { tick, success, warning } from '../services/haptics';
 
 export default function UnlockScreen() {
   const router = useRouter();
-  const { unlock } = useLock();
+  const { unlock, suspendAutoLock, resumeAutoLock } = useLock();
 
   const [loading, setLoading] = useState(true);
   const [hasConfiguredPin, setHasConfiguredPin] = useState(false);
@@ -63,22 +63,27 @@ export default function UnlockScreen() {
   const handleBiometricAuth = useCallback(async () => {
     if (processing) return;
     setError('');
-    const res = await authenticateBiometric('Authenticate to unlock Dead Drop Vault');
-    if (res.ok) {
-      unlock();
-      await success();
-      router.back();
-    } else {
-      if (res.reason === 'failed') {
-        await warning();
-        setError('Biometric authentication failed. Enter your PIN.');
-      } else if (res.reason === 'not_available' || res.reason === 'not_enrolled') {
-        setBiometricAvailable(false);
-        setError('Biometrics unavailable. Please use PIN.');
+    suspendAutoLock();
+    try {
+      const res = await authenticateBiometric('Authenticate to unlock Dead Drop Vault');
+      if (res.ok) {
+        unlock();
+        await success();
+        router.back();
+      } else {
+        if (res.reason === 'failed') {
+          await warning();
+          setError('Biometric authentication failed. Enter your PIN.');
+        } else if (res.reason === 'not_available' || res.reason === 'not_enrolled') {
+          setBiometricAvailable(false);
+          setError('Biometrics unavailable. Please use PIN.');
+        }
+        // 'cancelled' gracefully falls back to keypad without noisy error
       }
-      // 'cancelled' gracefully falls back to keypad without noisy error
+    } finally {
+      resumeAutoLock();
     }
-  }, [processing, unlock, router]);
+  }, [processing, unlock, router, suspendAutoLock, resumeAutoLock]);
 
   const handleDigit = useCallback(
     async (digit: string) => {

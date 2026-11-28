@@ -16,9 +16,11 @@ import { theme } from '../theme';
 import { Note, NoteTag, NOTE_TAGS } from '../types/note';
 import { saveNote, getNoteById, deleteNote } from '../storage/notes';
 import { success, warning } from '../services/haptics';
+import { useLock } from '../hooks/LockContext';
 
 export default function ComposeScreen() {
   const router = useRouter();
+  const { isUnlocked } = useLock();
   const params = useLocalSearchParams<{ id?: string }>();
   const noteId = params.id;
 
@@ -27,6 +29,16 @@ export default function ComposeScreen() {
   const [body, setBody] = useState('');
   const [existingCreatedAt, setExistingCreatedAt] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!isUnlocked) {
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace('/');
+      }
+    }
+  }, [isUnlocked, router]);
 
   useEffect(() => {
     if (noteId) {

@@ -37,6 +37,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Built Unlock modal screen (`src/screens/UnlockScreen.tsx`) and route (`app/unlock.tsx`) featuring biometric trigger, PIN dots display, Pressable numeric keypad, initial PIN setup/confirmation flow, seamless fallback, and safe error handling.
 - Refactored Vault and Compose screens into `src/screens/VaultScreen.tsx` and `src/screens/ComposeScreen.tsx`; `app/index.tsx` and `app/compose.tsx` now purely re-export them.
 - Wired `useDoubleShake` in `src/screens/VaultScreen.tsx` (active while focused & locked) to open `/unlock` with tick haptic; replaced temporary toggle with dedicated Unlock button.
+- Added AppState background listener to `LockContext` with counter-based `suspendAutoLock()` / `resumeAutoLock()` used around biometrics, and added auto-lock safe dismiss in `ComposeScreen`.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
