@@ -12,10 +12,10 @@ import {
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
 import { theme } from '../src/theme';
 import { Note, NoteTag, NOTE_TAGS } from '../src/types/note';
 import { saveNote, getNoteById, deleteNote } from '../src/storage/notes';
+import { success, warning } from '../src/services/haptics';
 
 export default function ComposeModal() {
   const router = useRouter();
@@ -58,11 +58,7 @@ export default function ComposeModal() {
 
     try {
       await saveNote(noteToSave);
-      try {
-        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } catch {
-        // Fallback or unsupported platform
-      }
+      await success();
     } catch (error) {
       console.error('Failed to save note:', error);
     } finally {
@@ -88,11 +84,7 @@ export default function ComposeModal() {
           onPress: async () => {
             try {
               await deleteNote(noteId);
-              try {
-                await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-              } catch {
-                // Fallback or unsupported platform
-              }
+              await warning();
               router.back();
             } catch (error) {
               console.error('Failed to delete note:', error);
