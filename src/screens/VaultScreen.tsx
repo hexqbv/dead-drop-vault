@@ -1,0 +1,336 @@
+import React, { useState, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  ActivityIndicator,
+  RefreshControl,
+  TouchableOpacity,
+} from 'react-native';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '../theme';
+import { Note } from '../types/note';
+import { getNotes } from '../storage/notes';
+import { StatusPill } from '../components/StatusPill';
+import { NoteCard } from '../components/NoteCard';
+import { useLock } from '../hooks/LockContext';
+
+export default function VaultScreen() {
+  const router = useRouter();
+  const { isUnlocked, unlock, lock } = useLock();
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadVaultNotes = useCallback(async () => {
+    try {
+      const data = await getNotes();
+      setNotes(data);
+    } catch (err) {
+      console.error('Failed to fetch notes for vault:', err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadVaultNotes();
+    }, [loadVaultNotes])
+  );
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    loadVaultNotes();
+  }, [loadVaultNotes]);
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <View style={styles.headerTop}>
+            <View>
+              <Text style={styles.headerSubtitle}>SECURE FIELD REPOSITORY</Text>
+              <Text style={styles.headerTitle}>Dead Drop Vault</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.testToggleButton}
+              onPress={() => (isUnlocked ? lock() : unlock())}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.testToggleText}>Toggle lock (test)</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.actionRow}>
+            <StatusPill locked={!isUnlocked} />
+
+            <TouchableOpacity
+              style={[
+                styles.composeButton,
+                !isUnlocked ? styles.composeButtonDisabled : styles.composeButtonEnabled,
+              ]}
+              onPress={() => {
+                if (isUnlocked) {
+                  router.push('/compose');
+                }
+              }}
+              disabled={!isUnlocked}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[
+                  styles.composeButtonText,
+                  !isUnlocked
+                    ? styles.composeButtonTextDisabled
+                    : styles.composeButtonTextEnabled,
+                ]}
+              >
+                + New Note
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {!isUnlocked && (
+            <Text style={styles.lockHint}>
+              Vault is locked. Unlock to create or view sensitive field notes.
+            </Text>
+          )}
+        </View>
+
+        {loading ? (
+          <View style={styles.centerContainer}>
+            <ActivityIndicator size="large" color={theme.colors.accent} />
+          </View>
+        ) : (
+          <FlatList
+            data={notes}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => (
+              <NoteCard
+                note={item}
+                locked={!isUnlocked}
+                onPress={() => {
+                  if (isUnlocked) {
+                    router.push({
+                      pathname: '/compose',
+                      params: { id: item.id },
+                    });
+                  }
+                }}
+              />
+            )}
+            contentContainerStyle={[
+              styles.listContent,
+              notes.length === 0 && styles.listContentEmpty,
+            ]}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={theme.colors.accent}
+              />
+            }
+            ListEmptyComponent={
+              <View style={styles.emptyContainer}>
+                <View style={styles.emptyIconContainer}>
+                  <Text style={styles.emptyIconSymbol}>🗄️</Text>
+                </View>
+                <Text style={styles.emptyTitle}>Vault is Empty</Text>
+                <Text style={styles.emptyMessage}>
+                  No field notes found in local storage. All records are clear.
+                </Text>
+                <View style={styles.emptyHintBox}>
+                  <Text style={styles.emptyHintText}>
+                    {isUnlocked
+                      ? "Tip: Tap '+ New Note' to create your first encrypted record."
+                      : 'Hint: Unlock the vault to compose and store sensitive notes.'}
+                  </Text>
+                </View>
+                {isUnlocked && (
+                  <TouchableOpacity
+                    style={styles.emptyActionButton}
+                    onPress={() => router.push('/compose')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.emptyActionText}>+ Create Note</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            }
+          />
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+  container: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+  header: {
+    paddingHorizontal: theme.spacing.md,
+    paddingTop: theme.spacing.sm,
+    paddingBottom: theme.spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+    gap: theme.spacing.sm,
+  },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  headerSubtitle: {
+    fontSize: theme.fontSizes.xs,
+    letterSpacing: 1.5,
+    fontWeight: '700',
+    color: theme.colors.textMuted,
+  },
+  headerTitle: {
+    fontSize: theme.fontSizes.xl,
+    fontWeight: '800',
+    color: theme.colors.text,
+    letterSpacing: -0.5,
+  },
+  testToggleButton: {
+    backgroundColor: theme.colors.surfaceMuted,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radii.xs,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    alignSelf: 'flex-start',
+  },
+  testToggleText: {
+    color: theme.colors.accent,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '600',
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  composeButton: {
+    paddingVertical: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.radii.full,
+    borderWidth: 1,
+  },
+  composeButtonEnabled: {
+    backgroundColor: '#0c4a6e',
+    borderColor: theme.colors.accent,
+  },
+  composeButtonDisabled: {
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+    opacity: 0.5,
+  },
+  composeButtonText: {
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  composeButtonTextEnabled: {
+    color: theme.colors.accent,
+  },
+  composeButtonTextDisabled: {
+    color: theme.colors.textMuted,
+  },
+  lockHint: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.textMuted,
+    fontStyle: 'italic',
+  },
+  listContent: {
+    padding: theme.spacing.md,
+    paddingBottom: theme.spacing.xl,
+  },
+  listContentEmpty: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
+  centerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: theme.spacing.xl,
+    paddingHorizontal: theme.spacing.lg,
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radii.lg,
+    marginVertical: theme.spacing.lg,
+  },
+  emptyIconContainer: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: theme.colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  emptyIconSymbol: {
+    fontSize: 22,
+  },
+  emptyTitle: {
+    fontSize: theme.fontSizes.lg,
+    fontWeight: '700',
+    color: theme.colors.text,
+    marginBottom: theme.spacing.xs,
+    textAlign: 'center',
+  },
+  emptyMessage: {
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.textSubtle,
+    textAlign: 'center',
+    marginBottom: theme.spacing.md,
+    lineHeight: 20,
+  },
+  emptyHintBox: {
+    backgroundColor: theme.colors.surfaceMuted,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.radii.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    marginBottom: theme.spacing.md,
+  },
+  emptyHintText: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.textMuted,
+    textAlign: 'center',
+  },
+  emptyActionButton: {
+    backgroundColor: '#0c4a6e',
+    borderColor: theme.colors.accent,
+    borderWidth: 1,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.lg,
+    borderRadius: theme.radii.full,
+    marginTop: theme.spacing.xs,
+  },
+  emptyActionText: {
+    color: theme.colors.accent,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+});
