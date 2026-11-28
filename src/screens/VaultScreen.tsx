@@ -21,7 +21,7 @@ import { tick } from '../services/haptics';
 
 export default function VaultScreen() {
   const router = useRouter();
-  const { isUnlocked, lock } = useLock();
+  const { isUnlocked, lock, remainingSeconds } = useLock();
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -97,7 +97,12 @@ export default function VaultScreen() {
           </View>
 
           <View style={styles.actionRow}>
-            <StatusPill locked={!isUnlocked} />
+            <View style={styles.statusWithCountdown}>
+              <StatusPill locked={!isUnlocked} />
+              {isUnlocked && remainingSeconds !== null && (
+                <Text style={styles.countdownText}>{remainingSeconds}s</Text>
+              )}
+            </View>
 
             <Pressable
               style={({ pressed }) => [
@@ -254,6 +259,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  statusWithCountdown: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs + 2,
+  },
+  countdownText: {
+    color: theme.colors.textSubtle,
+    fontSize: theme.fontSizes.xs,
+    fontVariant: ['tabular-nums'],
+    fontWeight: '600',
+    backgroundColor: theme.colors.surfaceMuted,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: theme.radii.xs,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
   },
   composeButton: {
     paddingVertical: theme.spacing.xs,

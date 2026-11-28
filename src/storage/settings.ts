@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export type ShakeSensitivity = 'low' | 'medium' | 'high';
-export type AutoLockOption = 'background' | 'immediate' | '1m' | '5m' | 'never';
+export type AutoLockOption = 'background' | '30s' | '60s' | 'never' | 'immediate' | '1m' | '5m';
 
 export interface VaultSettings {
   sensitivity: ShakeSensitivity;
