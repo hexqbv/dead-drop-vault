@@ -1,11 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Note, NoteTag } from '../types/note';
 import { theme } from '../theme';
 
 interface NoteCardProps {
   note: Note;
   locked: boolean;
+  onPress?: () => void;
 }
 
 function getTagColors(tag: NoteTag) {
@@ -34,11 +35,16 @@ function formatTimestamp(timestamp: number): string {
   return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
-export function NoteCard({ note, locked }: NoteCardProps) {
+export function NoteCard({ note, locked, onPress }: NoteCardProps) {
   const tagColors = getTagColors(note.tag);
 
   return (
-    <View style={styles.card}>
+    <TouchableOpacity
+      style={styles.card}
+      onPress={onPress}
+      disabled={locked}
+      activeOpacity={locked ? 1 : 0.7}
+    >
       <View style={styles.headerRow}>
         <Text style={styles.title} numberOfLines={1}>
           {note.title}
@@ -62,7 +68,7 @@ export function NoteCard({ note, locked }: NoteCardProps) {
           <Text style={styles.bodyText}>{note.body}</Text>
         )}
       </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,19 +9,36 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { theme } from '../src/theme';
 import { Note, NoteTag, NOTE_TAGS } from '../src/types/note';
-import { saveNote } from '../src/storage/notes';
+import { saveNote, getNoteById } from '../src/storage/notes';
 
 export default function ComposeModal() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ id?: string }>();
+  const noteId = params.id;
+
   const [title, setTitle] = useState('');
   const [tag, setTag] = useState<NoteTag>('Field');
   const [body, setBody] = useState('');
+  const [existingCreatedAt, setExistingCreatedAt] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (noteId) {
+      getNoteById(noteId).then((existing) => {
+        if (existing) {
+          setTitle(existing.title);
+          setTag(existing.tag);
+          setBody(existing.body);
+          setExistingCreatedAt(existing.createdAt);
+        }
+      });
+    }
+  }, [noteId]);
 
   const handleSave = async () => {
     if (saving) return;
@@ -29,17 +46,17 @@ export default function ComposeModal() {
 
     const noteTitle = title.trim() || 'Untitled Note';
     const now = Date.now();
-    const newNote: Note = {
-      id: `note-${now}-${Math.random().toString(36).substring(2, 9)}`,
+    const noteToSave: Note = {
+      id: noteId || `note-${now}-${Math.random().toString(36).substring(2, 9)}`,
       title: noteTitle,
       tag,
       body: body.trim(),
-      createdAt: now,
+      createdAt: existingCreatedAt ?? now,
       updatedAt: now,
     };
 
     try {
-      await saveNote(newNote);
+      await saveNote(noteToSave);
       try {
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } catch {
@@ -67,7 +84,9 @@ export default function ComposeModal() {
           <TouchableOpacity onPress={handleCancel} style={styles.headerButton}>
             <Text style={styles.cancelText}>Cancel</Text>
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>New Field Note</Text>
+          <Text style={styles.headerTitle}>
+            {noteId ? 'Edit Field Note' : 'New Field Note'}
+          </Text>
           <TouchableOpacity
             onPress={handleSave}
             style={styles.headerButton}
@@ -145,7 +164,7 @@ export default function ComposeModal() {
               activeOpacity={0.7}
             >
               <Text style={styles.actionSaveText}>
-                {saving ? 'Saving...' : 'Store Note'}
+                {saving ? 'Saving...' : noteId ? 'Update Note' : 'Store Note'}
               </Text>
             </TouchableOpacity>
           </View>

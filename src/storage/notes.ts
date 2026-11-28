@@ -69,6 +69,16 @@ export async function getNotes(): Promise<Note[]> {
   }
 }
 
+export async function getNoteById(id: string): Promise<Note | undefined> {
+  try {
+    const notes = await getNotes();
+    return notes.find((n) => n.id === id);
+  } catch (error) {
+    console.error(`Failed to load note with id ${id}:`, error);
+    return undefined;
+  }
+}
+
 export async function saveNote(note: Note): Promise<void> {
   try {
     const currentNotes = await getNotes();

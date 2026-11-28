@@ -109,7 +109,20 @@ export default function VaultScreen() {
           <FlatList
             data={notes}
             keyExtractor={(item) => item.id}
-            renderItem={({ item }) => <NoteCard note={item} locked={!isUnlocked} />}
+            renderItem={({ item }) => (
+              <NoteCard
+                note={item}
+                locked={!isUnlocked}
+                onPress={() => {
+                  if (isUnlocked) {
+                    router.push({
+                      pathname: '/compose',
+                      params: { id: item.id },
+                    });
+                  }
+                }}
+              />
+            )}
             contentContainerStyle={styles.listContent}
             refreshControl={
               <RefreshControl
