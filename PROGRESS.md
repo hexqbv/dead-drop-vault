@@ -34,6 +34,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Created centralized haptics service (`src/services/haptics.ts`) exporting try/catch-wrapped `tick()`, `success()`, `warning()`, and `lock()`, and replaced direct Haptics calls throughout the app.
 - Installed `expo-crypto` and `expo-secure-store`, created PIN service (`src/services/pin.ts`) exporting `hasPin()`, `setPin(pin)`, `verifyPin(pin)` with salted SHA-256 hash storage, 4-6 digit validation, and constant-time comparison.
 - Installed `expo-local-authentication` and created biometrics service (`src/services/biometrics.ts`) exporting `isBiometricAvailable()` and non-throwing `authenticateBiometric()` with device fallback disabled.
+- Built Unlock modal screen (`src/screens/UnlockScreen.tsx`) and route (`app/unlock.tsx`) featuring biometric trigger, PIN dots display, Pressable numeric keypad, initial PIN setup/confirmation flow, seamless fallback, and safe error handling.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
