@@ -42,6 +42,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Added compose draft persistence with debounced 400ms auto-saving to AsyncStorage, safe restoration only when unlocked for new notes, and draft clearing on save or explicit Discard.
 - Built keyboard-safe compose layout in `ComposeScreen` with platform-specific `KeyboardAvoidingView`, `keyboardShouldPersistTaps="handled"`, action bar pinned above keyboard, and auto-wrapping growing body input.
 - Added visible save status state machine (`idle` → `Saving…` → `Saved` → `Failed to save` with Retry Pressable), preserving drafts on failure without navigating away, and ensured `saveNote` rejects properly on invalid payload or write errors.
+- Created cue fetch service (`src/services/cue.ts`) calling GET `https://dummyjson.com/quotes/random` with an 8s AbortController timeout, returning typed `{ ok: true, cue } | { ok: false, error }`, never throwing, sending no note data.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
