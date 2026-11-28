@@ -25,6 +25,8 @@ import {
 import { success, warning } from '../services/haptics';
 import { useLock } from '../hooks/LockContext';
 
+type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
+
 export default function ComposeScreen() {
   const router = useRouter();
   const { isUnlocked } = useLock();
@@ -35,7 +37,7 @@ export default function ComposeScreen() {
   const [tag, setTag] = useState<NoteTag>('Field');
   const [body, setBody] = useState('');
   const [existingCreatedAt, setExistingCreatedAt] = useState<number | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const isLoadedRef = useRef(false);
 
   // If vault locks while Compose is open, dismiss safely
@@ -93,8 +95,8 @@ export default function ComposeScreen() {
   }, [title, tag, body, noteId, isUnlocked]);
 
   const handleSave = async () => {
-    if (saving) return;
-    setSaving(true);
+    if (saveStatus === 'saving') return;
+    setSaveStatus('saving');
 
     const noteTitle = title.trim() || 'Untitled Note';
     const now = Date.now();
@@ -112,12 +114,16 @@ export default function ComposeScreen() {
       if (!noteId) {
         await clearDraftNote();
       }
+      setSaveStatus('saved');
       await success();
+      setTimeout(() => {
+        router.back();
+      }, 450);
     } catch (error) {
       console.error('Failed to save note:', error);
-    } finally {
-      setSaving(false);
-      router.back();
+      await warning();
+      setSaveStatus('failed');
+      // Never navigate away on failure; the draft is kept!
     }
   };
 
@@ -186,11 +192,22 @@ export default function ComposeScreen() {
               styles.headerButton,
               pressed && styles.buttonPressed,
             ]}
-            disabled={saving}
+            disabled={saveStatus === 'saving'}
             hitSlop={8}
           >
-            <Text style={[styles.saveText, saving && styles.saveTextDisabled]}>
-              {saving ? 'Saving...' : 'Save'}
+            <Text
+              style={[
+                styles.saveText,
+                saveStatus === 'saving' && styles.saveTextDisabled,
+                saveStatus === 'failed' && styles.saveTextFailed,
+                saveStatus === 'saved' && styles.saveTextSaved,
+              ]}
+            >
+              {saveStatus === 'saving'
+                ? 'Saving…'
+                : saveStatus === 'saved'
+                ? 'Saved'
+                : 'Save'}
             </Text>
           </Pressable>
         </View>
@@ -233,7 +250,10 @@ export default function ComposeScreen() {
             placeholder="Field code or identifier"
             placeholderTextColor={theme.colors.textMuted}
             value={title}
-            onChangeText={setTitle}
+            onChangeText={(text) => {
+              setTitle(text);
+              if (saveStatus === 'failed') setSaveStatus('idle');
+            }}
             maxLength={60}
           />
 
@@ -243,12 +263,42 @@ export default function ComposeScreen() {
             placeholder="Enter encrypted or sensitive field notes..."
             placeholderTextColor={theme.colors.textMuted}
             value={body}
-            onChangeText={setBody}
+            onChangeText={(text) => {
+              setBody(text);
+              if (saveStatus === 'failed') setSaveStatus('idle');
+            }}
             multiline
             scrollEnabled={false}
             textAlignVertical="top"
           />
         </ScrollView>
+
+        {/* Visible status indicators for save action */}
+        {saveStatus === 'failed' && (
+          <View style={styles.statusBannerFailed}>
+            <Text style={styles.statusBannerFailedText}>Failed to save</Text>
+            <Pressable
+              onPress={handleSave}
+              style={({ pressed }) => [
+                styles.retryButton,
+                pressed && styles.buttonPressed,
+              ]}
+              hitSlop={8}
+            >
+              <Text style={styles.retryButtonText}>Retry</Text>
+            </Pressable>
+          </View>
+        )}
+        {saveStatus === 'saving' && (
+          <View style={styles.statusBanner}>
+            <Text style={styles.statusBannerText}>Saving…</Text>
+          </View>
+        )}
+        {saveStatus === 'saved' && (
+          <View style={styles.statusBannerSuccess}>
+            <Text style={styles.statusBannerSuccessText}>Saved</Text>
+          </View>
+        )}
 
         {/* Pinned action bar above keyboard */}
         <View style={styles.actionBar}>
@@ -267,14 +317,21 @@ export default function ComposeScreen() {
               <Pressable
                 style={({ pressed }) => [
                   styles.actionSaveButton,
-                  saving && styles.actionSaveButtonDisabled,
-                  pressed && !saving && styles.buttonPressed,
+                  saveStatus === 'saving' && styles.actionSaveButtonDisabled,
+                  saveStatus === 'failed' && styles.actionSaveButtonFailed,
+                  pressed && saveStatus !== 'saving' && styles.buttonPressed,
                 ]}
                 onPress={handleSave}
-                disabled={saving}
+                disabled={saveStatus === 'saving'}
               >
                 <Text style={styles.actionSaveText}>
-                  {saving ? 'Saving...' : 'Update Note'}
+                  {saveStatus === 'saving'
+                    ? 'Saving…'
+                    : saveStatus === 'saved'
+                    ? 'Saved'
+                    : saveStatus === 'failed'
+                    ? 'Retry Save'
+                    : 'Update Note'}
                 </Text>
               </Pressable>
             </View>
@@ -293,14 +350,21 @@ export default function ComposeScreen() {
               <Pressable
                 style={({ pressed }) => [
                   styles.actionSaveButton,
-                  saving && styles.actionSaveButtonDisabled,
-                  pressed && !saving && styles.buttonPressed,
+                  saveStatus === 'saving' && styles.actionSaveButtonDisabled,
+                  saveStatus === 'failed' && styles.actionSaveButtonFailed,
+                  pressed && saveStatus !== 'saving' && styles.buttonPressed,
                 ]}
                 onPress={handleSave}
-                disabled={saving}
+                disabled={saveStatus === 'saving'}
               >
                 <Text style={styles.actionSaveText}>
-                  {saving ? 'Saving...' : 'Store Note'}
+                  {saveStatus === 'saving'
+                    ? 'Saving…'
+                    : saveStatus === 'saved'
+                    ? 'Saved'
+                    : saveStatus === 'failed'
+                    ? 'Retry Save'
+                    : 'Store Note'}
                 </Text>
               </Pressable>
             </View>
@@ -349,6 +413,12 @@ const styles = StyleSheet.create({
   },
   saveTextDisabled: {
     opacity: 0.5,
+  },
+  saveTextFailed: {
+    color: theme.colors.danger,
+  },
+  saveTextSaved: {
+    color: theme.colors.success,
   },
   scrollArea: {
     flex: 1,
@@ -414,6 +484,56 @@ const styles = StyleSheet.create({
     minHeight: 180,
     textAlignVertical: 'top',
   },
+  statusBanner: {
+    backgroundColor: theme.colors.surfaceMuted,
+    paddingVertical: 6,
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+  },
+  statusBannerText: {
+    color: theme.colors.accent,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '600',
+  },
+  statusBannerSuccess: {
+    backgroundColor: '#052e16',
+    paddingVertical: 6,
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#15803d',
+  },
+  statusBannerSuccessText: {
+    color: theme.colors.success,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+  },
+  statusBannerFailed: {
+    backgroundColor: '#450a0a',
+    paddingVertical: 6,
+    paddingHorizontal: theme.spacing.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.danger,
+  },
+  statusBannerFailedText: {
+    color: theme.colors.danger,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+  },
+  retryButton: {
+    backgroundColor: theme.colors.danger,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: theme.radii.xs,
+  },
+  retryButtonText: {
+    color: '#ffffff',
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+  },
   actionBar: {
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.md,
@@ -450,6 +570,10 @@ const styles = StyleSheet.create({
   },
   actionSaveButtonDisabled: {
     opacity: 0.6,
+  },
+  actionSaveButtonFailed: {
+    backgroundColor: '#991b1b',
+    borderColor: theme.colors.danger,
   },
   actionSaveText: {
     color: '#ffffff',

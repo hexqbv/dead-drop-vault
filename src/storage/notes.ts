@@ -114,6 +114,9 @@ export async function getNoteById(id: string): Promise<Note | undefined> {
 }
 
 export async function saveNote(note: Note): Promise<void> {
+  if (!note || !note.id || !note.title) {
+    throw new Error('Invalid note: ID and Title are required');
+  }
   try {
     const currentNotes = await getNotes();
     const existingIndex = currentNotes.findIndex((n) => n.id === note.id);
