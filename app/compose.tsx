@@ -11,18 +11,46 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 import { theme } from '../src/theme';
-import { NoteTag, NOTE_TAGS } from '../src/types/note';
+import { Note, NoteTag, NOTE_TAGS } from '../src/types/note';
+import { saveNote } from '../src/storage/notes';
 
 export default function ComposeModal() {
   const router = useRouter();
   const [title, setTitle] = useState('');
   const [tag, setTag] = useState<NoteTag>('Field');
   const [body, setBody] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const handleSave = () => {
-    // Save only navigates back for now as specified
-    router.back();
+  const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
+
+    const noteTitle = title.trim() || 'Untitled Note';
+    const now = Date.now();
+    const newNote: Note = {
+      id: `note-${now}-${Math.random().toString(36).substring(2, 9)}`,
+      title: noteTitle,
+      tag,
+      body: body.trim(),
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    try {
+      await saveNote(newNote);
+      try {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch {
+        // Fallback or unsupported platform
+      }
+    } catch (error) {
+      console.error('Failed to save note:', error);
+    } finally {
+      setSaving(false);
+      router.back();
+    }
   };
 
   const handleCancel = () => {
@@ -40,8 +68,14 @@ export default function ComposeModal() {
             <Text style={styles.cancelText}>Cancel</Text>
           </TouchableOpacity>
           <Text style={styles.headerTitle}>New Field Note</Text>
-          <TouchableOpacity onPress={handleSave} style={styles.headerButton}>
-            <Text style={styles.saveText}>Save</Text>
+          <TouchableOpacity
+            onPress={handleSave}
+            style={styles.headerButton}
+            disabled={saving}
+          >
+            <Text style={[styles.saveText, saving && styles.saveTextDisabled]}>
+              {saving ? 'Saving...' : 'Save'}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -105,11 +139,14 @@ export default function ComposeModal() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.actionSaveButton}
+              style={[styles.actionSaveButton, saving && styles.actionSaveButtonDisabled]}
               onPress={handleSave}
+              disabled={saving}
               activeOpacity={0.7}
             >
-              <Text style={styles.actionSaveText}>Store Note</Text>
+              <Text style={styles.actionSaveText}>
+                {saving ? 'Saving...' : 'Store Note'}
+              </Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -152,6 +189,9 @@ const styles = StyleSheet.create({
     color: theme.colors.accent,
     fontSize: theme.fontSizes.sm,
     fontWeight: '700',
+  },
+  saveTextDisabled: {
+    opacity: 0.5,
   },
   content: {
     padding: theme.spacing.md,
@@ -239,6 +279,9 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.md,
     borderRadius: theme.radii.md,
     alignItems: 'center',
+  },
+  actionSaveButtonDisabled: {
+    opacity: 0.6,
   },
   actionSaveText: {
     color: '#ffffff',

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   RefreshControl,
   TouchableOpacity,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '../src/theme';
 import { Note } from '../src/types/note';
@@ -36,9 +36,11 @@ export default function VaultScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    loadVaultNotes();
-  }, [loadVaultNotes]);
+  useFocusEffect(
+    useCallback(() => {
+      loadVaultNotes();
+    }, [loadVaultNotes])
+  );
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
