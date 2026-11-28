@@ -123,7 +123,10 @@ export default function VaultScreen() {
                 }}
               />
             )}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[
+              styles.listContent,
+              notes.length === 0 && styles.listContentEmpty,
+            ]}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
@@ -133,10 +136,29 @@ export default function VaultScreen() {
             }
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
-                <Text style={styles.emptyTitle}>Vault Empty</Text>
-                <Text style={styles.emptySubtitle}>
-                  No field notes found in local storage.
+                <View style={styles.emptyIconContainer}>
+                  <Text style={styles.emptyIconSymbol}>🗄️</Text>
+                </View>
+                <Text style={styles.emptyTitle}>Vault is Empty</Text>
+                <Text style={styles.emptyMessage}>
+                  No field notes found in local storage. All records are clear.
                 </Text>
+                <View style={styles.emptyHintBox}>
+                  <Text style={styles.emptyHintText}>
+                    {isUnlocked
+                      ? "Tip: Tap '+ New Note' to create your first encrypted record."
+                      : 'Hint: Unlock the vault to compose and store sensitive notes.'}
+                  </Text>
+                </View>
+                {isUnlocked && (
+                  <TouchableOpacity
+                    style={styles.emptyActionButton}
+                    onPress={() => router.push('/compose')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.emptyActionText}>+ Create Note</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             }
           />
@@ -234,6 +256,10 @@ const styles = StyleSheet.create({
     padding: theme.spacing.md,
     paddingBottom: theme.spacing.xl,
   },
+  listContentEmpty: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -243,16 +269,68 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: theme.spacing.xl,
+    paddingHorizontal: theme.spacing.lg,
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radii.lg,
+    marginVertical: theme.spacing.lg,
+  },
+  emptyIconContainer: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: theme.colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  emptyIconSymbol: {
+    fontSize: 22,
   },
   emptyTitle: {
-    fontSize: theme.fontSizes.md,
+    fontSize: theme.fontSizes.lg,
     fontWeight: '700',
     color: theme.colors.text,
     marginBottom: theme.spacing.xs,
+    textAlign: 'center',
   },
-  emptySubtitle: {
+  emptyMessage: {
     fontSize: theme.fontSizes.sm,
+    color: theme.colors.textSubtle,
+    textAlign: 'center',
+    marginBottom: theme.spacing.md,
+    lineHeight: 20,
+  },
+  emptyHintBox: {
+    backgroundColor: theme.colors.surfaceMuted,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.radii.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    marginBottom: theme.spacing.md,
+  },
+  emptyHintText: {
+    fontSize: theme.fontSizes.xs,
     color: theme.colors.textMuted,
     textAlign: 'center',
+  },
+  emptyActionButton: {
+    backgroundColor: '#0c4a6e',
+    borderColor: theme.colors.accent,
+    borderWidth: 1,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.lg,
+    borderRadius: theme.radii.full,
+    marginTop: theme.spacing.xs,
+  },
+  emptyActionText: {
+    color: theme.colors.accent,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
 });

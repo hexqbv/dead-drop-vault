@@ -5,7 +5,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Scaffolding and folder architecture established with dark-mode theme tokens.
 - Complete Note and Settings persistence layers using AsyncStorage with seed data.
 - Built core UI components: StatusPill and NoteCard with masked body (placeholder bars, dots, opacity) preventing sensitive data leaks while locked.
-- Interactive Vault screen connected to LockContext with pull-to-refresh and test toggle button.
+- Interactive Vault screen connected to LockContext with pull-to-refresh, test toggle button, and friendly empty state.
 - Compose modal route with classification tag selector, form inputs, note updates, and note deletion.
 
 ## Done
@@ -26,6 +26,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Installed `expo-haptics` and wired note persistence in `app/compose.tsx` with light success haptic confirmation and navigation back; added `useFocusEffect` in `app/index.tsx` so the Vault list automatically refreshes when regaining focus.
 - Implemented note editing: tapping note card while unlocked opens `app/compose.tsx` with pre-filled note fields; saving updates the existing note preserving createdAt and bumping updatedAt. Tapping while locked is disabled.
 - Implemented note deletion: added danger-styled Delete Note button in edit mode of `app/compose.tsx` with Alert confirmation, storage deletion, warning haptic feedback, and return to Vault list.
+- Added friendly empty state to Vault screen: displays a styled empty repository card with descriptive message, status-sensitive hint to create or unlock, and direct create note action button when unlocked.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
