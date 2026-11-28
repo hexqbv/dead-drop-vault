@@ -1,8 +1,42 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Note } from '../types/note';
+import { Note, NoteTag } from '../types/note';
 
 const NOTES_STORAGE_KEY = '@dead_drop_vault_notes';
 const SEEDED_FLAG_KEY = '@dead_drop_vault_seeded';
+const DRAFT_STORAGE_KEY = '@dead_drop_vault_compose_draft';
+
+export interface NoteDraft {
+  title: string;
+  tag: NoteTag;
+  body: string;
+}
+
+export async function getDraftNote(): Promise<NoteDraft | null> {
+  try {
+    const raw = await AsyncStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as NoteDraft;
+  } catch (error) {
+    console.error('Failed to load compose draft:', error);
+    return null;
+  }
+}
+
+export async function saveDraftNote(draft: NoteDraft): Promise<void> {
+  try {
+    await AsyncStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+  } catch (error) {
+    console.error('Failed to persist compose draft:', error);
+  }
+}
+
+export async function clearDraftNote(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch (error) {
+    console.error('Failed to clear compose draft:', error);
+  }
+}
 
 export const SAMPLE_NOTES: Note[] = [
   {

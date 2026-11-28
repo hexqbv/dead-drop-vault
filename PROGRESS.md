@@ -39,6 +39,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Wired `useDoubleShake` in `src/screens/VaultScreen.tsx` (active while focused & locked) to open `/unlock` with tick haptic; replaced temporary toggle with dedicated Unlock button.
 - Added AppState background listener to `LockContext` with counter-based `suspendAutoLock()` / `resumeAutoLock()` used around biometrics, and added auto-lock safe dismiss in `ComposeScreen`.
 - Added idle-timeout auto-lock to `LockContext` supporting `30s`, `60s`, `background`, and `never` settings with non-blocking root touch responder reset, suspension during prompts, lock haptic on expiration, and countdown badge beside the UNLOCKED pill.
+- Added compose draft persistence with debounced 400ms auto-saving to AsyncStorage, safe restoration only when unlocked for new notes, and draft clearing on save or explicit Discard.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.

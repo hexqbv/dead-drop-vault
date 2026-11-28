@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   StyleSheet,
   ScrollView,
   KeyboardAvoidingView,
@@ -14,7 +14,14 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '../theme';
 import { Note, NoteTag, NOTE_TAGS } from '../types/note';
-import { saveNote, getNoteById, deleteNote } from '../storage/notes';
+import {
+  saveNote,
+  getNoteById,
+  deleteNote,
+  getDraftNote,
+  saveDraftNote,
+  clearDraftNote,
+} from '../storage/notes';
 import { success, warning } from '../services/haptics';
 import { useLock } from '../hooks/LockContext';
 
@@ -29,7 +36,9 @@ export default function ComposeScreen() {
   const [body, setBody] = useState('');
   const [existingCreatedAt, setExistingCreatedAt] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const isLoadedRef = useRef(false);
 
+  // If vault locks while Compose is open, dismiss safely
   useEffect(() => {
     if (!isUnlocked) {
       if (router.canGoBack()) {
@@ -40,18 +49,48 @@ export default function ComposeScreen() {
     }
   }, [isUnlocked, router]);
 
+  // Load existing note or restore draft for new note (never restore when locked)
   useEffect(() => {
+    let isMounted = true;
+
     if (noteId) {
       getNoteById(noteId).then((existing) => {
-        if (existing) {
+        if (existing && isMounted) {
           setTitle(existing.title);
           setTag(existing.tag);
           setBody(existing.body);
           setExistingCreatedAt(existing.createdAt);
         }
+        isLoadedRef.current = true;
       });
+    } else if (isUnlocked) {
+      getDraftNote().then((draft) => {
+        if (draft && isMounted) {
+          if (draft.title !== undefined) setTitle(draft.title);
+          if (draft.tag) setTag(draft.tag);
+          if (draft.body !== undefined) setBody(draft.body);
+        }
+        isLoadedRef.current = true;
+      });
+    } else {
+      isLoadedRef.current = true;
     }
-  }, [noteId]);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [noteId, isUnlocked]);
+
+  // Debounced auto-save draft for new notes (~400ms)
+  useEffect(() => {
+    if (noteId || !isLoadedRef.current || !isUnlocked) return;
+
+    const timer = setTimeout(() => {
+      saveDraftNote({ title, tag, body });
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [title, tag, body, noteId, isUnlocked]);
 
   const handleSave = async () => {
     if (saving) return;
@@ -70,6 +109,9 @@ export default function ComposeScreen() {
 
     try {
       await saveNote(noteToSave);
+      if (!noteId) {
+        await clearDraftNote();
+      }
       await success();
     } catch (error) {
       console.error('Failed to save note:', error);
@@ -77,6 +119,13 @@ export default function ComposeScreen() {
       setSaving(false);
       router.back();
     }
+  };
+
+  const handleDiscard = async () => {
+    if (!noteId) {
+      await clearDraftNote();
+    }
+    router.back();
   };
 
   const handleDelete = () => {
@@ -118,21 +167,32 @@ export default function ComposeScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.header}>
-          <TouchableOpacity onPress={handleCancel} style={styles.headerButton}>
+          <Pressable
+            onPress={handleCancel}
+            style={({ pressed }) => [
+              styles.headerButton,
+              pressed && styles.buttonPressed,
+            ]}
+            hitSlop={8}
+          >
             <Text style={styles.cancelText}>Cancel</Text>
-          </TouchableOpacity>
+          </Pressable>
           <Text style={styles.headerTitle}>
             {noteId ? 'Edit Field Note' : 'New Field Note'}
           </Text>
-          <TouchableOpacity
+          <Pressable
             onPress={handleSave}
-            style={styles.headerButton}
+            style={({ pressed }) => [
+              styles.headerButton,
+              pressed && styles.buttonPressed,
+            ]}
             disabled={saving}
+            hitSlop={8}
           >
             <Text style={[styles.saveText, saving && styles.saveTextDisabled]}>
               {saving ? 'Saving...' : 'Save'}
             </Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
 
         <ScrollView contentContainerStyle={styles.content}>
@@ -141,14 +201,14 @@ export default function ComposeScreen() {
             {NOTE_TAGS.map((t) => {
               const isSelected = t === tag;
               return (
-                <TouchableOpacity
+                <Pressable
                   key={t}
                   onPress={() => setTag(t)}
-                  style={[
+                  style={({ pressed }) => [
                     styles.tagChip,
                     isSelected ? styles.tagChipActive : styles.tagChipInactive,
+                    pressed && styles.buttonPressed,
                   ]}
-                  activeOpacity={0.7}
                 >
                   <Text
                     style={[
@@ -158,7 +218,7 @@ export default function ComposeScreen() {
                   >
                     {t}
                   </Text>
-                </TouchableOpacity>
+                </Pressable>
               );
             })}
           </View>
@@ -186,34 +246,41 @@ export default function ComposeScreen() {
           />
 
           <View style={styles.buttonRow}>
-            <TouchableOpacity
-              style={styles.actionCancelButton}
-              onPress={handleCancel}
-              activeOpacity={0.7}
+            <Pressable
+              style={({ pressed }) => [
+                styles.actionCancelButton,
+                pressed && styles.buttonPressed,
+              ]}
+              onPress={handleDiscard}
             >
               <Text style={styles.actionCancelText}>Discard</Text>
-            </TouchableOpacity>
+            </Pressable>
 
-            <TouchableOpacity
-              style={[styles.actionSaveButton, saving && styles.actionSaveButtonDisabled]}
+            <Pressable
+              style={({ pressed }) => [
+                styles.actionSaveButton,
+                saving && styles.actionSaveButtonDisabled,
+                pressed && !saving && styles.buttonPressed,
+              ]}
               onPress={handleSave}
               disabled={saving}
-              activeOpacity={0.7}
             >
               <Text style={styles.actionSaveText}>
                 {saving ? 'Saving...' : noteId ? 'Update Note' : 'Store Note'}
               </Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
 
           {!!noteId && (
-            <TouchableOpacity
-              style={styles.actionDeleteButton}
+            <Pressable
+              style={({ pressed }) => [
+                styles.actionDeleteButton,
+                pressed && styles.buttonPressed,
+              ]}
               onPress={handleDelete}
-              activeOpacity={0.7}
             >
               <Text style={styles.actionDeleteText}>Delete Note</Text>
-            </TouchableOpacity>
+            </Pressable>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -367,5 +434,8 @@ const styles = StyleSheet.create({
     color: theme.colors.danger,
     fontWeight: '700',
     fontSize: theme.fontSizes.sm,
+  },
+  buttonPressed: {
+    opacity: 0.7,
   },
 });
