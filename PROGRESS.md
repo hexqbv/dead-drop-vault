@@ -32,6 +32,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Created pure double-shake detector (`src/services/shakeDetector.ts`) with temporal window matching (`minGapMs`, `maxGapMs`, `cooldownMs`), sensitivity presets (Low: 0.9g, Medium: 0.6g, High: 0.4g), and settings defaults.
 - Installed `expo-sensors` and created `src/hooks/useDoubleShake.ts`: subscribes to Accelerometer (~50ms update interval) strictly when AppState is 'active', unsubscribes when inactive/backgrounded or on unmount, runs samples through motion utils and ShakeDetector, and invokes onDoubleShake callback with current settings loaded.
 - Created centralized haptics service (`src/services/haptics.ts`) exporting try/catch-wrapped `tick()`, `success()`, `warning()`, and `lock()`, and replaced direct Haptics calls throughout the app.
+- Installed `expo-crypto` and `expo-secure-store`, created PIN service (`src/services/pin.ts`) exporting `hasPin()`, `setPin(pin)`, `verifyPin(pin)` with salted SHA-256 hash storage, 4-6 digit validation, and constant-time comparison.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
