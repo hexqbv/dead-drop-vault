@@ -7,7 +7,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Built core UI components: StatusPill and NoteCard with masked body (placeholder bars, dots, opacity) preventing sensitive data leaks while locked.
 - Interactive Vault screen connected to LockContext with pull-to-refresh, test toggle button, and friendly empty state.
 - Compose modal route with classification tag selector, form inputs, note updates, and note deletion.
-- Motion analysis utilities for accelerometer data processing (magnitude, lowPass, netDeviation).
+- Motion analysis utilities and double-shake detection algorithm with configurable sensitivity thresholds.
 
 ## Done
 - Initialized Git repository on `main` branch with conventional workflow and agent guidelines.
@@ -29,6 +29,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Implemented note deletion: added danger-styled Delete Note button in edit mode of `app/compose.tsx` with Alert confirmation, storage deletion, warning haptic feedback, and return to Vault list.
 - Added friendly empty state to Vault screen: displays a styled empty repository card with descriptive message, status-sensitive hint to create or unlock, and direct create note action button when unlocked.
 - Created motion services utility (`src/services/motion.ts`) providing pure functions `magnitude`, `lowPass`, and `netDeviation` with doc comments.
+- Created pure double-shake detector (`src/services/shakeDetector.ts`) with temporal window matching (`minGapMs`, `maxGapMs`, `cooldownMs`), sensitivity presets (Low: 0.9g, Medium: 0.6g, High: 0.4g), and settings defaults.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
