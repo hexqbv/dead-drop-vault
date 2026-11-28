@@ -164,7 +164,7 @@ export default function ComposeScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={styles.keyboardAvoid}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={styles.header}>
           <Pressable
@@ -195,7 +195,11 @@ export default function ComposeScreen() {
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          style={styles.scrollArea}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
           <Text style={styles.label}>CLASSIFICATION TAG</Text>
           <View style={styles.tagSelector}>
             {NOTE_TAGS.map((t) => {
@@ -241,48 +245,67 @@ export default function ComposeScreen() {
             value={body}
             onChangeText={setBody}
             multiline
-            numberOfLines={8}
+            scrollEnabled={false}
             textAlignVertical="top"
           />
-
-          <View style={styles.buttonRow}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.actionCancelButton,
-                pressed && styles.buttonPressed,
-              ]}
-              onPress={handleDiscard}
-            >
-              <Text style={styles.actionCancelText}>Discard</Text>
-            </Pressable>
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.actionSaveButton,
-                saving && styles.actionSaveButtonDisabled,
-                pressed && !saving && styles.buttonPressed,
-              ]}
-              onPress={handleSave}
-              disabled={saving}
-            >
-              <Text style={styles.actionSaveText}>
-                {saving ? 'Saving...' : noteId ? 'Update Note' : 'Store Note'}
-              </Text>
-            </Pressable>
-          </View>
-
-          {!!noteId && (
-            <Pressable
-              style={({ pressed }) => [
-                styles.actionDeleteButton,
-                pressed && styles.buttonPressed,
-              ]}
-              onPress={handleDelete}
-            >
-              <Text style={styles.actionDeleteText}>Delete Note</Text>
-            </Pressable>
-          )}
         </ScrollView>
+
+        {/* Pinned action bar above keyboard */}
+        <View style={styles.actionBar}>
+          {!!noteId ? (
+            <View style={styles.actionRow}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.actionDeleteButton,
+                  pressed && styles.buttonPressed,
+                ]}
+                onPress={handleDelete}
+              >
+                <Text style={styles.actionDeleteText}>Delete Note</Text>
+              </Pressable>
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.actionSaveButton,
+                  saving && styles.actionSaveButtonDisabled,
+                  pressed && !saving && styles.buttonPressed,
+                ]}
+                onPress={handleSave}
+                disabled={saving}
+              >
+                <Text style={styles.actionSaveText}>
+                  {saving ? 'Saving...' : 'Update Note'}
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.actionRow}>
+              <Pressable
+                style={({ pressed }) => [
+                  styles.actionCancelButton,
+                  pressed && styles.buttonPressed,
+                ]}
+                onPress={handleDiscard}
+              >
+                <Text style={styles.actionCancelText}>Discard</Text>
+              </Pressable>
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.actionSaveButton,
+                  saving && styles.actionSaveButtonDisabled,
+                  pressed && !saving && styles.buttonPressed,
+                ]}
+                onPress={handleSave}
+                disabled={saving}
+              >
+                <Text style={styles.actionSaveText}>
+                  {saving ? 'Saving...' : 'Store Note'}
+                </Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -304,6 +327,7 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
+    backgroundColor: theme.colors.background,
   },
   headerTitle: {
     fontSize: theme.fontSizes.md,
@@ -326,8 +350,12 @@ const styles = StyleSheet.create({
   saveTextDisabled: {
     opacity: 0.5,
   },
+  scrollArea: {
+    flex: 1,
+  },
   content: {
     padding: theme.spacing.md,
+    paddingBottom: theme.spacing.xl,
     gap: theme.spacing.sm,
   },
   label: {
@@ -384,15 +412,22 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
     fontSize: theme.fontSizes.sm,
     minHeight: 180,
+    textAlignVertical: 'top',
   },
-  buttonRow: {
+  actionBar: {
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+  },
+  actionRow: {
     flexDirection: 'row',
     gap: theme.spacing.md,
-    marginTop: theme.spacing.lg,
   },
   actionCancelButton: {
     flex: 1,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
     borderColor: theme.colors.border,
     paddingVertical: theme.spacing.md,
@@ -422,13 +457,13 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.sm,
   },
   actionDeleteButton: {
+    flex: 1,
     backgroundColor: '#450a0a',
     borderColor: theme.colors.danger,
     borderWidth: 1,
     paddingVertical: theme.spacing.md,
     borderRadius: theme.radii.md,
     alignItems: 'center',
-    marginTop: theme.spacing.md,
   },
   actionDeleteText: {
     color: theme.colors.danger,
