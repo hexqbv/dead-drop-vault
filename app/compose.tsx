@@ -8,13 +8,14 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { theme } from '../src/theme';
 import { Note, NoteTag, NOTE_TAGS } from '../src/types/note';
-import { saveNote, getNoteById } from '../src/storage/notes';
+import { saveNote, getNoteById, deleteNote } from '../src/storage/notes';
 
 export default function ComposeModal() {
   const router = useRouter();
@@ -68,6 +69,38 @@ export default function ComposeModal() {
       setSaving(false);
       router.back();
     }
+  };
+
+  const handleDelete = () => {
+    if (!noteId) return;
+
+    Alert.alert(
+      'Delete Note',
+      'Are you sure you want to permanently delete this field note? This action cannot be undone.',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteNote(noteId);
+              try {
+                await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+              } catch {
+                // Fallback or unsupported platform
+              }
+              router.back();
+            } catch (error) {
+              console.error('Failed to delete note:', error);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handleCancel = () => {
@@ -168,6 +201,16 @@ export default function ComposeModal() {
               </Text>
             </TouchableOpacity>
           </View>
+
+          {!!noteId && (
+            <TouchableOpacity
+              style={styles.actionDeleteButton}
+              onPress={handleDelete}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.actionDeleteText}>Delete Note</Text>
+            </TouchableOpacity>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -304,6 +347,20 @@ const styles = StyleSheet.create({
   },
   actionSaveText: {
     color: '#ffffff',
+    fontWeight: '700',
+    fontSize: theme.fontSizes.sm,
+  },
+  actionDeleteButton: {
+    backgroundColor: '#450a0a',
+    borderColor: theme.colors.danger,
+    borderWidth: 1,
+    paddingVertical: theme.spacing.md,
+    borderRadius: theme.radii.md,
+    alignItems: 'center',
+    marginTop: theme.spacing.md,
+  },
+  actionDeleteText: {
+    color: theme.colors.danger,
     fontWeight: '700',
     fontSize: theme.fontSizes.sm,
   },

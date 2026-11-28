@@ -6,8 +6,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Complete Note and Settings persistence layers using AsyncStorage with seed data.
 - Built core UI components: StatusPill and NoteCard with masked body (placeholder bars, dots, opacity) preventing sensitive data leaks while locked.
 - Interactive Vault screen connected to LockContext with pull-to-refresh and test toggle button.
-- Compose modal route with classification tag selector and form inputs.
-- Implemented note creation and editing in Compose modal with AsyncStorage persistence, haptic feedback confirmation, and auto-refreshing Vault list on focus.
+- Compose modal route with classification tag selector, form inputs, note updates, and note deletion.
 
 ## Done
 - Initialized Git repository on `main` branch with conventional workflow and agent guidelines.
@@ -26,6 +25,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Added Compose modal form (`app/compose.tsx`) with Title, tag selector, multiline Body, and Save/Cancel actions; added "+ New Note" button to Vault screen that is disabled with lock hint while locked.
 - Installed `expo-haptics` and wired note persistence in `app/compose.tsx` with light success haptic confirmation and navigation back; added `useFocusEffect` in `app/index.tsx` so the Vault list automatically refreshes when regaining focus.
 - Implemented note editing: tapping note card while unlocked opens `app/compose.tsx` with pre-filled note fields; saving updates the existing note preserving createdAt and bumping updatedAt. Tapping while locked is disabled.
+- Implemented note deletion: added danger-styled Delete Note button in edit mode of `app/compose.tsx` with Alert confirmation, storage deletion, warning haptic feedback, and return to Vault list.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
