@@ -6,7 +6,7 @@ import {
   FlatList,
   ActivityIndicator,
   RefreshControl,
-  TouchableOpacity,
+  Pressable,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,13 +16,16 @@ import { getNotes } from '../storage/notes';
 import { StatusPill } from '../components/StatusPill';
 import { NoteCard } from '../components/NoteCard';
 import { useLock } from '../hooks/LockContext';
+import { useDoubleShake } from '../hooks/useDoubleShake';
+import { tick } from '../services/haptics';
 
 export default function VaultScreen() {
   const router = useRouter();
-  const { isUnlocked, unlock, lock } = useLock();
+  const { isUnlocked, lock } = useLock();
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [isFocused, setIsFocused] = useState(true);
 
   const loadVaultNotes = useCallback(async () => {
     try {
@@ -38,9 +41,21 @@ export default function VaultScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      setIsFocused(true);
       loadVaultNotes();
+      return () => {
+        setIsFocused(false);
+      };
     }, [loadVaultNotes])
   );
+
+  useDoubleShake({
+    enabled: isFocused && !isUnlocked,
+    onDoubleShake: async () => {
+      await tick();
+      router.push('/unlock');
+    },
+  });
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -56,22 +71,39 @@ export default function VaultScreen() {
               <Text style={styles.headerSubtitle}>SECURE FIELD REPOSITORY</Text>
               <Text style={styles.headerTitle}>Dead Drop Vault</Text>
             </View>
-            <TouchableOpacity
-              style={styles.testToggleButton}
-              onPress={() => (isUnlocked ? lock() : unlock())}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.testToggleText}>Toggle lock (test)</Text>
-            </TouchableOpacity>
+            {!isUnlocked ? (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.unlockButton,
+                  pressed && styles.buttonPressed,
+                ]}
+                onPress={() => router.push('/unlock')}
+                hitSlop={8}
+              >
+                <Text style={styles.unlockButtonText}>Unlock</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.unlockButton,
+                  pressed && styles.buttonPressed,
+                ]}
+                onPress={() => lock()}
+                hitSlop={8}
+              >
+                <Text style={styles.unlockButtonText}>Lock</Text>
+              </Pressable>
+            )}
           </View>
 
           <View style={styles.actionRow}>
             <StatusPill locked={!isUnlocked} />
 
-            <TouchableOpacity
-              style={[
+            <Pressable
+              style={({ pressed }) => [
                 styles.composeButton,
                 !isUnlocked ? styles.composeButtonDisabled : styles.composeButtonEnabled,
+                pressed && isUnlocked && styles.buttonPressed,
               ]}
               onPress={() => {
                 if (isUnlocked) {
@@ -79,7 +111,7 @@ export default function VaultScreen() {
                 }
               }}
               disabled={!isUnlocked}
-              activeOpacity={0.7}
+              hitSlop={6}
             >
               <Text
                 style={[
@@ -91,7 +123,7 @@ export default function VaultScreen() {
               >
                 + New Note
               </Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
 
           {!isUnlocked && (
@@ -151,13 +183,15 @@ export default function VaultScreen() {
                   </Text>
                 </View>
                 {isUnlocked && (
-                  <TouchableOpacity
-                    style={styles.emptyActionButton}
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.emptyActionButton,
+                      pressed && styles.buttonPressed,
+                    ]}
                     onPress={() => router.push('/compose')}
-                    activeOpacity={0.7}
                   >
                     <Text style={styles.emptyActionText}>+ Create Note</Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 )}
               </View>
             }
@@ -202,16 +236,16 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
     letterSpacing: -0.5,
   },
-  testToggleButton: {
+  unlockButton: {
     backgroundColor: theme.colors.surfaceMuted,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.accentMuted,
     borderWidth: 1,
     borderRadius: theme.radii.xs,
     paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     alignSelf: 'flex-start',
   },
-  testToggleText: {
+  unlockButtonText: {
     color: theme.colors.accent,
     fontSize: theme.fontSizes.xs,
     fontWeight: '600',
@@ -332,5 +366,8 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.xs,
     fontWeight: '700',
     letterSpacing: 0.5,
+  },
+  buttonPressed: {
+    opacity: 0.7,
   },
 });
