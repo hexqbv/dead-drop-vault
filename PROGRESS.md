@@ -66,6 +66,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Added auto-lock policy selector in `SecurityScreen.tsx` supporting 'Immediate on background', '30s', '60s', and 'Never while active' with live persistence and instantaneous application in `LockContext` via settings subscription.
 - Removed header unlock button in `VaultScreen.tsx` so double-shake is the exclusive wake/unlock trigger; maintained lock toggle when unlocked and disabled state with hint on '+ New Note' while locked.
 - Configured app metadata in `app.json` with Android package id `com.hexqbv.deaddropvault`, dark userInterfaceStyle, and added `eas.json` with internal distribution APK preview profile.
+- Installed `expo-image-picker` with config plugin, added optional `imageUri` to `Note` and `NoteDraft`, built permission-gated photo attachment flow in `ComposeScreen.tsx` wrapped with auto-lock suspension, featuring clear rationale, settings redirect on denial, and stage preview with 'Use photo', 'Choose another', and 'Cancel'.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.

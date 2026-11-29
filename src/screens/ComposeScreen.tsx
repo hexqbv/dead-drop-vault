@@ -9,9 +9,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  Image,
+  Linking,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
 import { theme } from '../theme';
 import { Note, NoteTag, NOTE_TAGS } from '../types/note';
 import {
@@ -29,13 +32,16 @@ type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
 export default function ComposeScreen() {
   const router = useRouter();
-  const { isUnlocked } = useLock();
+  const { isUnlocked, suspendAutoLock, resumeAutoLock } = useLock();
   const params = useLocalSearchParams<{ id?: string }>();
   const noteId = params.id;
 
   const [title, setTitle] = useState('');
   const [tag, setTag] = useState<NoteTag>('Field');
   const [body, setBody] = useState('');
+  const [imageUri, setImageUri] = useState<string | undefined>(undefined);
+  const [stagingImageUri, setStagingImageUri] = useState<string | null>(null);
+  const [permissionError, setPermissionError] = useState<string | null>(null);
   const [existingCreatedAt, setExistingCreatedAt] = useState<number | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const isLoadedRef = useRef(false);
@@ -61,6 +67,7 @@ export default function ComposeScreen() {
           setTitle(existing.title);
           setTag(existing.tag);
           setBody(existing.body);
+          setImageUri(existing.imageUri);
           setExistingCreatedAt(existing.createdAt);
         }
         isLoadedRef.current = true;
@@ -71,6 +78,7 @@ export default function ComposeScreen() {
           if (draft.title !== undefined) setTitle(draft.title);
           if (draft.tag) setTag(draft.tag);
           if (draft.body !== undefined) setBody(draft.body);
+          if (draft.imageUri !== undefined) setImageUri(draft.imageUri);
         }
         isLoadedRef.current = true;
       });
@@ -88,11 +96,55 @@ export default function ComposeScreen() {
     if (noteId || !isLoadedRef.current || !isUnlocked) return;
 
     const timer = setTimeout(() => {
-      saveDraftNote({ title, tag, body });
+      saveDraftNote({ title, tag, body, imageUri });
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [title, tag, body, noteId, isUnlocked]);
+  }, [title, tag, body, imageUri, noteId, isUnlocked]);
+
+  const handlePickPhoto = async () => {
+    setPermissionError(null);
+    suspendAutoLock();
+    try {
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        setPermissionError('Photo library permission is required to attach images to field notes.');
+        return;
+      }
+
+      const pickerResult = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.8,
+      });
+
+      if (!pickerResult.canceled && pickerResult.assets && pickerResult.assets.length > 0) {
+        setStagingImageUri(pickerResult.assets[0].uri);
+      }
+    } catch (err) {
+      console.error('Failed to pick photo:', err);
+      setPermissionError('Unable to open image library. Please verify permissions.');
+    } finally {
+      resumeAutoLock();
+    }
+  };
+
+  const handleUseStagedPhoto = () => {
+    if (stagingImageUri) {
+      setImageUri(stagingImageUri);
+      setStagingImageUri(null);
+      setPermissionError(null);
+    }
+  };
+
+  const handleCancelStagedPhoto = () => {
+    setStagingImageUri(null);
+  };
+
+  const handleRemovePhoto = () => {
+    setImageUri(undefined);
+    setStagingImageUri(null);
+  };
 
   const handleSave = async () => {
     if (saveStatus === 'saving') return;
@@ -105,6 +157,7 @@ export default function ComposeScreen() {
       title: noteTitle,
       tag,
       body: body.trim(),
+      imageUri,
       createdAt: existingCreatedAt ?? now,
       updatedAt: now,
     };
@@ -271,6 +324,120 @@ export default function ComposeScreen() {
             scrollEnabled={false}
             textAlignVertical="top"
           />
+
+          {/* Photo attachment section */}
+          <Text style={styles.label}>ATTACHMENT</Text>
+          <View style={styles.attachmentCard}>
+            <Text style={styles.attachmentRationale}>
+              Add an image attachment from your device's photo gallery to store as visual intelligence.
+            </Text>
+
+            {permissionError && (
+              <View style={styles.permissionErrorBox}>
+                <Text style={styles.permissionErrorText}>{permissionError}</Text>
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.settingsButton,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  onPress={() => Linking.openSettings()}
+                  hitSlop={8}
+                >
+                  <Text style={styles.settingsButtonText}>Open settings</Text>
+                </Pressable>
+              </View>
+            )}
+
+            {/* Staging photo preview before attaching */}
+            {stagingImageUri ? (
+              <View style={styles.stagingContainer}>
+                <Text style={styles.previewHeader}>PREVIEW SELECTION</Text>
+                <Image
+                  source={{ uri: stagingImageUri }}
+                  style={styles.previewImage}
+                  resizeMode="cover"
+                />
+                <View style={styles.stagingActions}>
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.stagingConfirmButton,
+                      pressed && styles.buttonPressed,
+                    ]}
+                    onPress={handleUseStagedPhoto}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.stagingConfirmText}>Use photo</Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.stagingSecondaryButton,
+                      pressed && styles.buttonPressed,
+                    ]}
+                    onPress={handlePickPhoto}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.stagingSecondaryText}>Choose another</Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.stagingCancelButton,
+                      pressed && styles.buttonPressed,
+                    ]}
+                    onPress={handleCancelStagedPhoto}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.stagingCancelText}>Cancel</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : imageUri ? (
+              <View style={styles.attachedContainer}>
+                <Image
+                  source={{ uri: imageUri }}
+                  style={styles.attachedThumbnail}
+                  resizeMode="cover"
+                />
+                <View style={styles.attachedDetails}>
+                  <Text style={styles.attachedText}>Photo attached</Text>
+                  <View style={styles.attachedActionsRow}>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.changePhotoButton,
+                        pressed && styles.buttonPressed,
+                      ]}
+                      onPress={handlePickPhoto}
+                      hitSlop={8}
+                    >
+                      <Text style={styles.changePhotoText}>Change photo</Text>
+                    </Pressable>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.removePhotoButton,
+                        pressed && styles.buttonPressed,
+                      ]}
+                      onPress={handleRemovePhoto}
+                      hitSlop={8}
+                    >
+                      <Text style={styles.removePhotoText}>Remove</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+            ) : (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.attachButton,
+                  pressed && styles.buttonPressed,
+                ]}
+                onPress={handlePickPhoto}
+                hitSlop={8}
+              >
+                <Text style={styles.attachButtonText}>📷 Attach photo</Text>
+              </Pressable>
+            )}
+          </View>
         </ScrollView>
 
         {/* Visible status indicators for save action */}
@@ -596,5 +763,162 @@ const styles = StyleSheet.create({
   },
   buttonPressed: {
     opacity: 0.7,
+  },
+  attachmentCard: {
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radii.md,
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+  },
+  attachmentRationale: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.textSubtle,
+    lineHeight: 18,
+  },
+  attachButton: {
+    backgroundColor: theme.colors.surfaceMuted,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radii.sm,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  attachButtonText: {
+    color: theme.colors.text,
+    fontSize: theme.fontSizes.sm,
+    fontWeight: '600',
+  },
+  permissionErrorBox: {
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderColor: theme.colors.danger,
+    borderWidth: 1,
+    borderRadius: theme.radii.sm,
+    padding: theme.spacing.sm,
+    gap: theme.spacing.xs,
+  },
+  permissionErrorText: {
+    color: theme.colors.danger,
+    fontSize: theme.fontSizes.xs,
+    lineHeight: 16,
+  },
+  settingsButton: {
+    alignSelf: 'flex-start',
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.danger,
+    borderWidth: 1,
+    borderRadius: theme.radii.xs,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  settingsButtonText: {
+    color: theme.colors.danger,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+  },
+  stagingContainer: {
+    gap: theme.spacing.sm,
+    alignItems: 'center',
+  },
+  previewHeader: {
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+    letterSpacing: 1,
+    color: theme.colors.accent,
+    alignSelf: 'flex-start',
+  },
+  previewImage: {
+    width: '100%',
+    height: 180,
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.surfaceMuted,
+  },
+  stagingActions: {
+    flexDirection: 'row',
+    gap: theme.spacing.xs,
+    width: '100%',
+  },
+  stagingConfirmButton: {
+    flex: 1,
+    backgroundColor: theme.colors.accent,
+    borderRadius: theme.radii.xs,
+    paddingVertical: theme.spacing.xs + 2,
+    alignItems: 'center',
+  },
+  stagingConfirmText: {
+    color: theme.colors.background,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+  },
+  stagingSecondaryButton: {
+    flex: 1,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radii.xs,
+    paddingVertical: theme.spacing.xs + 2,
+    alignItems: 'center',
+  },
+  stagingSecondaryText: {
+    color: theme.colors.text,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '600',
+  },
+  stagingCancelButton: {
+    paddingHorizontal: theme.spacing.sm,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: theme.radii.xs,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  stagingCancelText: {
+    color: theme.colors.textSubtle,
+    fontSize: theme.fontSizes.xs,
+  },
+  attachedContainer: {
+    flexDirection: 'row',
+    gap: theme.spacing.md,
+    alignItems: 'center',
+    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: theme.radii.sm,
+    padding: theme.spacing.sm,
+  },
+  attachedThumbnail: {
+    width: 60,
+    height: 60,
+    borderRadius: theme.radii.xs,
+    backgroundColor: theme.colors.surface,
+  },
+  attachedDetails: {
+    flex: 1,
+    gap: 4,
+  },
+  attachedText: {
+    color: theme.colors.text,
+    fontSize: theme.fontSizes.sm,
+    fontWeight: '600',
+  },
+  attachedActionsRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.sm,
+  },
+  changePhotoButton: {
+    paddingVertical: 2,
+  },
+  changePhotoText: {
+    color: theme.colors.accent,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '600',
+  },
+  removePhotoButton: {
+    paddingVertical: 2,
+  },
+  removePhotoText: {
+    color: theme.colors.danger,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '600',
   },
 });

@@ -9,6 +9,7 @@ export interface NoteDraft {
   title: string;
   tag: NoteTag;
   body: string;
+  imageUri?: string;
 }
 
 export async function getDraftNote(): Promise<NoteDraft | null> {

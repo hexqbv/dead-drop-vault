@@ -12,6 +12,7 @@ export interface Note {
   title: string;
   tag: NoteTag;
   body: string;
+  imageUri?: string;
   createdAt: number;
   updatedAt: number;
 }
