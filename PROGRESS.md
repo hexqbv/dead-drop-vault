@@ -49,6 +49,8 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 
 - Added Sensor & Security screen (`src/screens/SecurityScreen.tsx`) and route (`app/security.tsx`) with header back button, accessible from the Vault header button, structured with scrollable sections for Live Sensor, Gesture, Second Factor, and Auto-lock.
 
+- Added Live Sensor X/Y/Z 3-decimal readout in `SecurityScreen.tsx` using `expo-sensors` Accelerometer, subscribed only while screen is focused (`useFocusEffect`) and `AppState === 'active'`, properly cleaned up on blur or unmount.
+
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
 - Note on pacing rule: `~/wait.sh` was not present in environment; shell sleep timers are avoided per agent instructions to maintain efficient progress and autonomous execution.

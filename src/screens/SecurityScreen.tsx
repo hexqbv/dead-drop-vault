@@ -1,17 +1,59 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   Pressable,
+  AppState,
+  AppStateStatus,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Accelerometer } from 'expo-sensors';
 import { theme } from '../theme';
+
+interface SensorData {
+  x: number;
+  y: number;
+  z: number;
+}
 
 export default function SecurityScreen() {
   const router = useRouter();
+
+  const [appState, setAppState] = useState<AppStateStatus>(
+    (AppState.currentState ?? 'active') as AppStateStatus
+  );
+  const [sensorData, setSensorData] = useState<SensorData>({ x: 0, y: 0, z: 0 });
+
+  // Listen to AppState changes
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      setAppState(nextState);
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
+  // Subscribe to Accelerometer only while focused and appState is active
+  useFocusEffect(
+    useCallback(() => {
+      if (appState !== 'active') {
+        return;
+      }
+
+      Accelerometer.setUpdateInterval(50);
+      const subscription = Accelerometer.addListener(({ x, y, z }) => {
+        setSensorData({ x, y, z });
+      });
+
+      return () => {
+        subscription.remove();
+      };
+    }, [appState])
+  );
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
@@ -39,9 +81,22 @@ export default function SecurityScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>LIVE SENSOR</Text>
           <View style={styles.card}>
-            <Text style={styles.placeholderText}>
-              Real-time accelerometer diagnostics will initialize here.
-            </Text>
+            <View style={styles.sensorRow}>
+              <View style={styles.sensorCol}>
+                <Text style={styles.sensorLabel}>X AXIS</Text>
+                <Text style={styles.sensorValue}>{sensorData.x.toFixed(3)}</Text>
+              </View>
+              <View style={styles.sensorDivider} />
+              <View style={styles.sensorCol}>
+                <Text style={styles.sensorLabel}>Y AXIS</Text>
+                <Text style={styles.sensorValue}>{sensorData.y.toFixed(3)}</Text>
+              </View>
+              <View style={styles.sensorDivider} />
+              <View style={styles.sensorCol}>
+                <Text style={styles.sensorLabel}>Z AXIS</Text>
+                <Text style={styles.sensorValue}>{sensorData.z.toFixed(3)}</Text>
+              </View>
+            </View>
           </View>
         </View>
 
@@ -134,6 +189,34 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: theme.radii.md,
     padding: theme.spacing.md,
+  },
+  sensorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingVertical: theme.spacing.xs,
+  },
+  sensorCol: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  sensorDivider: {
+    width: 1,
+    height: 36,
+    backgroundColor: theme.colors.border,
+  },
+  sensorLabel: {
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '600',
+    color: theme.colors.textSubtle,
+    letterSpacing: 0.8,
+    marginBottom: 4,
+  },
+  sensorValue: {
+    fontSize: theme.fontSizes.md,
+    fontWeight: '700',
+    color: theme.colors.text,
+    fontVariant: ['tabular-nums'],
   },
   placeholderText: {
     fontSize: theme.fontSizes.sm,
