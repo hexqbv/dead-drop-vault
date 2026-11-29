@@ -21,12 +21,13 @@ import { NoteCard } from '../components/NoteCard';
 import { CueCard } from '../components/CueCard';
 import { useLock } from '../hooks/LockContext';
 import { useDoubleShake } from '../hooks/useDoubleShake';
+import { getSettings } from '../storage/settings';
 import { tick, success } from '../services/haptics';
 import { fetchCue, getCachedCue, CueData } from '../services/cue';
 
 export default function VaultScreen() {
   const router = useRouter();
-  const { isUnlocked, lock, remainingSeconds } = useLock();
+  const { isUnlocked, unlock, lock, remainingSeconds } = useLock();
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -165,8 +166,20 @@ export default function VaultScreen() {
   useDoubleShake({
     enabled: isFocused && !isUnlocked,
     onDoubleShake: async () => {
-      await tick();
-      router.push('/unlock');
+      try {
+        const settings = await getSettings();
+        if (settings.requireSecondFactor) {
+          await tick();
+          router.push('/unlock');
+        } else {
+          await success();
+          unlock();
+        }
+      } catch (err) {
+        console.error('Failed to read settings on double shake:', err);
+        await tick();
+        router.push('/unlock');
+      }
     },
   });
 

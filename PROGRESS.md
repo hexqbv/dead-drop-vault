@@ -57,6 +57,8 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 
 - Added bounded stepper controls in `SecurityScreen.tsx` for `minGapMs`, `maxGapMs`, and `cooldownMs` temporal tuning, plus a 'Reset to defaults' action, persisting changes to settings and applying them live to the double-shake detector.
 
+- Added `requireSecondFactor` switch toggle in `SecurityScreen.tsx` with high-visibility security warning banner when disabled, and wired `VaultScreen.tsx` double-shake handler to unlock directly with success haptic when second-factor authentication is disabled.
+
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
 - Note on pacing rule: `~/wait.sh` was not present in environment; shell sleep timers are avoided per agent instructions to maintain efficient progress and autonomous execution.

@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
+  Switch,
   AppState,
   AppStateStatus,
 } from 'react-native';
@@ -47,6 +48,7 @@ export default function SecurityScreen() {
   const [minGapMs, setMinGapMs] = useState<number>(DEFAULT_SETTINGS.minGapMs);
   const [maxGapMs, setMaxGapMs] = useState<number>(DEFAULT_SETTINGS.maxGapMs);
   const [cooldownMs, setCooldownMs] = useState<number>(DEFAULT_SETTINGS.cooldownMs);
+  const [requireSecondFactor, setRequireSecondFactor] = useState<boolean>(true);
 
   const detectorRef = useRef<ShakeDetector>(new ShakeDetector());
   const prevMagRef = useRef<number>(1.0);
@@ -59,9 +61,19 @@ export default function SecurityScreen() {
         setMinGapMs(s.minGapMs);
         setMaxGapMs(s.maxGapMs);
         setCooldownMs(s.cooldownMs);
+        setRequireSecondFactor(s.requireSecondFactor);
       })
       .catch(() => {});
   }, []);
+
+  const handleToggleSecondFactor = async (value: boolean) => {
+    setRequireSecondFactor(value);
+    try {
+      await updateSettings({ requireSecondFactor: value });
+    } catch (err) {
+      console.error('Failed to update requireSecondFactor:', err);
+    }
+  };
 
   const handleSensitivityChange = async (newLevel: ShakeSensitivity) => {
     setSensitivity(newLevel);
@@ -505,9 +517,32 @@ export default function SecurityScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>SECOND FACTOR</Text>
           <View style={styles.card}>
-            <Text style={styles.placeholderText}>
-              Biometric authentication policies and encrypted PIN fallback controls.
-            </Text>
+            <View style={styles.switchRow}>
+              <View style={styles.switchInfo}>
+                <Text style={styles.switchTitle}>Require Second Factor</Text>
+                <Text style={styles.switchSubtitle}>
+                  Prompt for Biometrics or PIN after double-shake gesture
+                </Text>
+              </View>
+              <Switch
+                value={requireSecondFactor}
+                onValueChange={handleToggleSecondFactor}
+                trackColor={{
+                  false: theme.colors.surfaceMuted,
+                  true: theme.colors.accent,
+                }}
+                thumbColor={theme.colors.text}
+              />
+            </View>
+
+            {!requireSecondFactor && (
+              <View style={styles.warningBox}>
+                <Text style={styles.warningTitle}>⚠️ WARNING: DIRECT UNLOCK ACTIVE</Text>
+                <Text style={styles.warningText}>
+                  Second-factor authentication is disabled. A double-shake will directly unlock the vault without requiring fingerprint, facial recognition, or PIN entry.
+                </Text>
+              </View>
+            )}
           </View>
         </View>
 
@@ -770,6 +805,46 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.xs,
     fontWeight: '600',
     letterSpacing: 0.4,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing.md,
+  },
+  switchInfo: {
+    flex: 1,
+  },
+  switchTitle: {
+    fontSize: theme.fontSizes.sm,
+    fontWeight: '700',
+    color: theme.colors.text,
+    marginBottom: 2,
+  },
+  switchSubtitle: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.textSubtle,
+    lineHeight: 18,
+  },
+  warningBox: {
+    marginTop: theme.spacing.md,
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderColor: theme.colors.danger,
+    borderWidth: 1,
+    borderRadius: theme.radii.sm,
+    padding: theme.spacing.sm,
+  },
+  warningTitle: {
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '800',
+    color: theme.colors.danger,
+    letterSpacing: 0.8,
+    marginBottom: 4,
+  },
+  warningText: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.text,
+    lineHeight: 18,
   },
   buttonPressed: {
     opacity: 0.7,
