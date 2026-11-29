@@ -64,6 +64,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Built 'Test unlock' flow in `SecurityScreen.tsx` orchestrating biometrics and PIN fallback verification, safely displaying structured results ('success' / 'cancelled' / 'failed') without altering vault lock status.
 
 - Added auto-lock policy selector in `SecurityScreen.tsx` supporting 'Immediate on background', '30s', '60s', and 'Never while active' with live persistence and instantaneous application in `LockContext` via settings subscription.
+- Removed header unlock button in `VaultScreen.tsx` so double-shake is the exclusive wake/unlock trigger; maintained lock toggle when unlocked and disabled state with hint on '+ New Note' while locked.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.

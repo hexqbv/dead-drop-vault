@@ -210,27 +210,16 @@ export default function VaultScreen() {
                 <Text style={styles.securityButtonText}>Security</Text>
               </Pressable>
 
-              {!isUnlocked ? (
+              {isUnlocked && (
                 <Pressable
                   style={({ pressed }) => [
-                    styles.unlockButton,
-                    pressed && styles.buttonPressed,
-                  ]}
-                  onPress={() => router.push('/unlock')}
-                  hitSlop={8}
-                >
-                  <Text style={styles.unlockButtonText}>Unlock</Text>
-                </Pressable>
-              ) : (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.unlockButton,
+                    styles.lockButton,
                     pressed && styles.buttonPressed,
                   ]}
                   onPress={() => lock()}
                   hitSlop={8}
                 >
-                  <Text style={styles.unlockButtonText}>Lock</Text>
+                  <Text style={styles.lockButtonText}>Lock</Text>
                 </Pressable>
               )}
             </View>
@@ -414,7 +403,7 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.xs,
     fontWeight: '600',
   },
-  unlockButton: {
+  lockButton: {
     backgroundColor: theme.colors.surfaceMuted,
     borderColor: theme.colors.accentMuted,
     borderWidth: 1,
@@ -423,7 +412,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     alignSelf: 'flex-start',
   },
-  unlockButtonText: {
+  lockButtonText: {
     color: theme.colors.accent,
     fontSize: theme.fontSizes.xs,
     fontWeight: '600',
