@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -12,12 +12,14 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '../theme';
 import { Note } from '../types/note';
-import { getNotes } from '../storage/notes';
+import { getNotes, saveNote } from '../storage/notes';
 import { StatusPill } from '../components/StatusPill';
 import { NoteCard } from '../components/NoteCard';
+import { CueCard } from '../components/CueCard';
 import { useLock } from '../hooks/LockContext';
 import { useDoubleShake } from '../hooks/useDoubleShake';
-import { tick } from '../services/haptics';
+import { tick, success } from '../services/haptics';
+import { fetchCue, CueData } from '../services/cue';
 
 export default function VaultScreen() {
   const router = useRouter();
@@ -26,6 +28,26 @@ export default function VaultScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [isFocused, setIsFocused] = useState(true);
+  const [cue, setCue] = useState<CueData | null>(null);
+  const [cueLoading, setCueLoading] = useState(true);
+  const [cueError, setCueError] = useState<string | null>(null);
+
+  const loadCue = useCallback(async () => {
+    setCueLoading(true);
+    setCueError(null);
+    const res = await fetchCue();
+    if (res.ok) {
+      setCue(res.cue);
+      setCueError(null);
+    } else {
+      setCueError(res.error);
+    }
+    setCueLoading(false);
+  }, []);
+
+  useEffect(() => {
+    loadCue();
+  }, [loadCue]);
 
   const loadVaultNotes = useCallback(async () => {
     try {
@@ -38,6 +60,29 @@ export default function VaultScreen() {
       setRefreshing(false);
     }
   }, []);
+
+  const handleSaveCueAsNote = useCallback(
+    async (c: CueData) => {
+      if (!isUnlocked) return;
+      const now = Date.now();
+      const newNote: Note = {
+        id: `note-${now}-${Math.random().toString(36).substring(2, 9)}`,
+        title: `Cue: ${c.author}`,
+        tag: 'Field',
+        body: `"${c.quote}"\n\n— ${c.author}`,
+        createdAt: now,
+        updatedAt: now,
+      };
+      try {
+        await saveNote(newNote);
+        await success();
+        loadVaultNotes();
+      } catch (err) {
+        console.error('Failed to save cue as note:', err);
+      }
+    },
+    [isUnlocked, loadVaultNotes]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -60,7 +105,8 @@ export default function VaultScreen() {
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     loadVaultNotes();
-  }, [loadVaultNotes]);
+    loadCue();
+  }, [loadVaultNotes, loadCue]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -146,6 +192,16 @@ export default function VaultScreen() {
           <FlatList
             data={notes}
             keyExtractor={(item) => item.id}
+            ListHeaderComponent={
+              <CueCard
+                cue={cue}
+                loading={cueLoading}
+                error={cueError}
+                onRetry={loadCue}
+                onSaveAsNote={handleSaveCueAsNote}
+                isUnlocked={isUnlocked}
+              />
+            }
             renderItem={({ item }) => (
               <NoteCard
                 note={item}
