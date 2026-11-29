@@ -32,6 +32,13 @@
         {
           "photosPermission": "The vault allows attaching photos to field intelligence notes."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#00ff66"
+        }
       ]
     ]
   }

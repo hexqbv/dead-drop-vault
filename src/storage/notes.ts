@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Note, NoteTag } from '../types/note';
+import { Note, NoteTag, ReminderOption } from '../types/note';
 import { deleteAttachment } from '../services/attachments';
+import { cancelScheduledNotification } from '../services/notifications';
 
 const NOTES_STORAGE_KEY = '@dead_drop_vault_notes';
 const SEEDED_FLAG_KEY = '@dead_drop_vault_seeded';
@@ -11,6 +12,8 @@ export interface NoteDraft {
   tag: NoteTag;
   body: string;
   imageUri?: string;
+  notificationId?: string;
+  reminderOption?: ReminderOption;
 }
 
 export async function getDraftNote(): Promise<NoteDraft | null> {
@@ -147,6 +150,9 @@ export async function deleteNote(id: string): Promise<void> {
     const noteToDelete = currentNotes.find((n) => n.id === id);
     if (noteToDelete?.imageUri) {
       await deleteAttachment(noteToDelete.imageUri);
+    }
+    if (noteToDelete?.notificationId) {
+      await cancelScheduledNotification(noteToDelete.notificationId);
     }
     const filteredNotes = currentNotes.filter((n) => n.id !== id);
     await AsyncStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(filteredNotes));

@@ -16,7 +16,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { theme } from '../theme';
-import { Note, NoteTag, NOTE_TAGS } from '../types/note';
+import { Note, NoteTag, NOTE_TAGS, ReminderOption } from '../types/note';
 import {
   saveNote,
   getNoteById,
@@ -28,6 +28,12 @@ import {
 import { success, warning } from '../services/haptics';
 import { useLock } from '../hooks/LockContext';
 import { persistAttachment, deleteAttachment } from '../services/attachments';
+import {
+  scheduleCheckinReminder,
+  cancelScheduledNotification,
+  requestNotificationPermission,
+  setCurrentlyOpenNoteId,
+} from '../services/notifications';
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
@@ -43,9 +49,22 @@ export default function ComposeScreen() {
   const [imageUri, setImageUri] = useState<string | undefined>(undefined);
   const [stagingImageUri, setStagingImageUri] = useState<string | null>(null);
   const [permissionError, setPermissionError] = useState<string | null>(null);
+  const [reminderOption, setReminderOption] = useState<ReminderOption>('none');
+  const [existingNotificationId, setExistingNotificationId] = useState<string | undefined>(undefined);
+  const [notificationError, setNotificationError] = useState<string | null>(null);
   const [existingCreatedAt, setExistingCreatedAt] = useState<number | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const isLoadedRef = useRef(false);
+
+  // Track currently open note for notification suppression
+  useEffect(() => {
+    if (noteId) {
+      setCurrentlyOpenNoteId(noteId);
+    }
+    return () => {
+      setCurrentlyOpenNoteId(null);
+    };
+  }, [noteId]);
 
   // If vault locks while Compose is open, dismiss safely
   useEffect(() => {
@@ -70,6 +89,8 @@ export default function ComposeScreen() {
           setBody(existing.body);
           setImageUri(existing.imageUri);
           setExistingCreatedAt(existing.createdAt);
+          setExistingNotificationId(existing.notificationId);
+          setReminderOption(existing.reminderOption || (existing.notificationId ? '1h' : 'none'));
         }
         isLoadedRef.current = true;
       });
@@ -80,6 +101,7 @@ export default function ComposeScreen() {
           if (draft.tag) setTag(draft.tag);
           if (draft.body !== undefined) setBody(draft.body);
           if (draft.imageUri !== undefined) setImageUri(draft.imageUri);
+          if (draft.reminderOption) setReminderOption(draft.reminderOption);
         }
         isLoadedRef.current = true;
       });
@@ -97,11 +119,11 @@ export default function ComposeScreen() {
     if (noteId || !isLoadedRef.current || !isUnlocked) return;
 
     const timer = setTimeout(() => {
-      saveDraftNote({ title, tag, body, imageUri });
+      saveDraftNote({ title, tag, body, imageUri, reminderOption });
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [title, tag, body, imageUri, noteId, isUnlocked]);
+  }, [title, tag, body, imageUri, reminderOption, noteId, isUnlocked]);
 
   const handlePickPhoto = async () => {
     setPermissionError(null);
@@ -168,23 +190,67 @@ export default function ComposeScreen() {
     setStagingImageUri(null);
   };
 
+  const handleSelectReminder = async (opt: ReminderOption) => {
+    setNotificationError(null);
+    if (opt === 'none') {
+      setReminderOption('none');
+      return;
+    }
+
+    suspendAutoLock();
+    try {
+      const perm = await requestNotificationPermission();
+      if (!perm.granted) {
+        setNotificationError(
+          'Notification permission is required to schedule check-in reminders for field notes.'
+        );
+        return;
+      }
+      setReminderOption(opt);
+    } catch (err) {
+      console.error('Failed to request notification permission:', err);
+      setNotificationError('Unable to request notification permission. Please check system settings.');
+    } finally {
+      resumeAutoLock();
+    }
+  };
+
   const handleSave = async () => {
     if (saveStatus === 'saving') return;
     setSaveStatus('saving');
 
     const noteTitle = title.trim() || 'Untitled Note';
     const now = Date.now();
-    const noteToSave: Note = {
-      id: noteId || `note-${now}-${Math.random().toString(36).substring(2, 9)}`,
-      title: noteTitle,
-      tag,
-      body: body.trim(),
-      imageUri,
-      createdAt: existingCreatedAt ?? now,
-      updatedAt: now,
-    };
+    const targetNoteId = noteId || `note-${now}-${Math.random().toString(36).substring(2, 9)}`;
+
+    let finalNotificationId = existingNotificationId;
 
     try {
+      if (tag === 'Check-in' && reminderOption !== 'none') {
+        if (existingNotificationId) {
+          await cancelScheduledNotification(existingNotificationId);
+        }
+        const newNotifId = await scheduleCheckinReminder(targetNoteId, reminderOption);
+        finalNotificationId = newNotifId ?? undefined;
+      } else {
+        if (existingNotificationId) {
+          await cancelScheduledNotification(existingNotificationId);
+        }
+        finalNotificationId = undefined;
+      }
+
+      const noteToSave: Note = {
+        id: targetNoteId,
+        title: noteTitle,
+        tag,
+        body: body.trim(),
+        imageUri,
+        notificationId: finalNotificationId,
+        reminderOption: tag === 'Check-in' ? reminderOption : 'none',
+        createdAt: existingCreatedAt ?? now,
+        updatedAt: now,
+      };
+
       await saveNote(noteToSave);
       if (!noteId) {
         await clearDraftNote();
@@ -318,6 +384,70 @@ export default function ComposeScreen() {
               );
             })}
           </View>
+
+          {tag === 'Check-in' && (
+            <View style={styles.reminderSection}>
+              <Text style={styles.label}>CHECK-IN REMINDER</Text>
+              <View style={styles.reminderCard}>
+                <Text style={styles.reminderRationale}>
+                  Configure a local check-in reminder. Notification alerts never reveal note titles or secret payload data.
+                </Text>
+
+                {notificationError && (
+                  <View style={styles.permissionErrorBox}>
+                    <Text style={styles.permissionErrorText}>{notificationError}</Text>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.settingsButton,
+                        pressed && styles.buttonPressed,
+                      ]}
+                      onPress={() => Linking.openSettings()}
+                      hitSlop={8}
+                    >
+                      <Text style={styles.settingsButtonText}>Open settings</Text>
+                    </Pressable>
+                  </View>
+                )}
+
+                <View style={styles.reminderOptionsRow}>
+                  {(
+                    [
+                      { key: 'none', label: 'None' },
+                      { key: '1h', label: 'In 1 hour' },
+                      { key: 'tomorrow_9am', label: 'Tomorrow 9:00' },
+                    ] as const
+                  ).map((opt) => {
+                    const isSelected = reminderOption === opt.key;
+                    return (
+                      <Pressable
+                        key={opt.key}
+                        onPress={() => handleSelectReminder(opt.key)}
+                        style={({ pressed }) => [
+                          styles.reminderChip,
+                          isSelected
+                            ? styles.reminderChipActive
+                            : styles.reminderChipInactive,
+                          pressed && styles.buttonPressed,
+                        ]}
+                        hitSlop={6}
+                      >
+                        <Text
+                          style={[
+                            styles.reminderChipText,
+                            isSelected
+                              ? styles.reminderChipTextActive
+                              : styles.reminderChipTextInactive,
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+          )}
 
           <Text style={styles.label}>NOTE TITLE</Text>
           <TextInput
@@ -942,5 +1072,53 @@ const styles = StyleSheet.create({
     color: theme.colors.danger,
     fontSize: theme.fontSizes.xs,
     fontWeight: '600',
+  },
+  reminderSection: {
+    marginBottom: theme.spacing.md,
+  },
+  reminderCard: {
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radii.sm,
+    padding: theme.spacing.md,
+    gap: theme.spacing.sm,
+  },
+  reminderRationale: {
+    color: theme.colors.textSubtle,
+    fontSize: theme.fontSizes.xs,
+    lineHeight: 18,
+  },
+  reminderOptionsRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.xs,
+    marginTop: theme.spacing.xs,
+  },
+  reminderChip: {
+    flex: 1,
+    paddingVertical: theme.spacing.xs + 2,
+    borderRadius: theme.radii.xs,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reminderChipInactive: {
+    backgroundColor: theme.colors.surfaceMuted,
+    borderColor: theme.colors.border,
+  },
+  reminderChipActive: {
+    backgroundColor: 'rgba(0, 255, 102, 0.15)',
+    borderColor: theme.colors.accent,
+  },
+  reminderChipText: {
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '600',
+  },
+  reminderChipTextInactive: {
+    color: theme.colors.textSubtle,
+  },
+  reminderChipTextActive: {
+    color: theme.colors.accent,
+    fontWeight: '700',
   },
 });
