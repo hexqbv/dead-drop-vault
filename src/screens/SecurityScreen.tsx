@@ -19,7 +19,11 @@ import {
   SENSITIVITY_THRESHOLDS,
   DEFAULT_SHAKE_CONFIG,
 } from '../services/shakeDetector';
-import { getSettings } from '../storage/settings';
+import {
+  getSettings,
+  updateSettings,
+  ShakeSensitivity,
+} from '../storage/settings';
 
 interface SensorData {
   x: number;
@@ -38,9 +42,31 @@ export default function SecurityScreen() {
   const [netDeviationVal, setNetDeviationVal] = useState<number>(0.0);
   const [shakeState, setShakeState] = useState<ShakeState>('Idle');
   const [doubleShakeCount, setDoubleShakeCount] = useState<number>(0);
+  const [sensitivity, setSensitivity] = useState<ShakeSensitivity>('medium');
 
   const detectorRef = useRef<ShakeDetector>(new ShakeDetector());
   const prevMagRef = useRef<number>(1.0);
+
+  // Load saved sensitivity settings on mount
+  useEffect(() => {
+    getSettings()
+      .then((s) => {
+        setSensitivity(s.sensitivity);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSensitivityChange = async (newLevel: ShakeSensitivity) => {
+    setSensitivity(newLevel);
+    try {
+      await updateSettings({ sensitivity: newLevel });
+      const threshold =
+        SENSITIVITY_THRESHOLDS[newLevel] ?? DEFAULT_SHAKE_CONFIG.threshold;
+      detectorRef.current.updateConfig({ threshold });
+    } catch (err) {
+      console.error('Failed to save sensitivity setting:', err);
+    }
+  };
 
   // Listen to AppState changes
   useEffect(() => {
@@ -200,8 +226,39 @@ export default function SecurityScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>GESTURE</Text>
           <View style={styles.card}>
-            <Text style={styles.placeholderText}>
-              Double-shake gesture thresholds, temporal windows, and sensitivity configuration.
+            <Text style={styles.fieldLabel}>SENSITIVITY PRESET</Text>
+            <View style={styles.segmentedRow}>
+              {(['low', 'medium', 'high'] as ShakeSensitivity[]).map((level) => {
+                const isActive = sensitivity === level;
+                return (
+                  <Pressable
+                    key={level}
+                    onPress={() => handleSensitivityChange(level)}
+                    style={({ pressed }) => [
+                      styles.segmentButton,
+                      isActive && styles.segmentButtonActive,
+                      pressed && styles.buttonPressed,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.segmentButtonText,
+                        isActive && styles.segmentButtonTextActive,
+                      ]}
+                    >
+                      {level.charAt(0).toUpperCase() + level.slice(1)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={styles.fieldHint}>
+              {sensitivity === 'low' &&
+                'Low: 0.9g threshold (requires firm shake to prevent false triggers)'}
+              {sensitivity === 'medium' &&
+                'Medium: 0.6g threshold (balanced field default)'}
+              {sensitivity === 'high' &&
+                'High: 0.4g threshold (responsive, light shake trigger)'}
             </Text>
           </View>
         </View>
@@ -358,6 +415,47 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.sm,
     color: theme.colors.textSubtle,
     lineHeight: 20,
+  },
+  fieldLabel: {
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+    color: theme.colors.textSubtle,
+    letterSpacing: 0.8,
+    marginBottom: theme.spacing.xs,
+  },
+  fieldHint: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.textSubtle,
+    lineHeight: 18,
+    marginTop: theme.spacing.xs,
+  },
+  segmentedRow: {
+    flexDirection: 'row',
+    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: theme.radii.sm,
+    padding: 3,
+    gap: 4,
+  },
+  segmentButton: {
+    flex: 1,
+    paddingVertical: theme.spacing.xs + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.radii.xs,
+  },
+  segmentButtonActive: {
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.accent,
+    borderWidth: 1,
+  },
+  segmentButtonText: {
+    fontSize: theme.fontSizes.sm,
+    fontWeight: '600',
+    color: theme.colors.textSubtle,
+  },
+  segmentButtonTextActive: {
+    color: theme.colors.accent,
+    fontWeight: '700',
   },
   buttonPressed: {
     opacity: 0.7,

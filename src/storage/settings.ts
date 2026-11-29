@@ -23,6 +23,16 @@ export const DEFAULT_SETTINGS: VaultSettings = {
 
 const SETTINGS_STORAGE_KEY = '@dead_drop_vault_settings';
 
+type SettingsListener = (settings: VaultSettings) => void;
+const settingsListeners = new Set<SettingsListener>();
+
+export function subscribeSettings(listener: SettingsListener): () => void {
+  settingsListeners.add(listener);
+  return () => {
+    settingsListeners.delete(listener);
+  };
+}
+
 export async function getSettings(): Promise<VaultSettings> {
   try {
     const raw = await AsyncStorage.getItem(SETTINGS_STORAGE_KEY);
@@ -50,6 +60,13 @@ export async function updateSettings(
       ...updates,
     };
     await AsyncStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(updated));
+    settingsListeners.forEach((listener) => {
+      try {
+        listener(updated);
+      } catch (err) {
+        console.error('Settings listener notification error:', err);
+      }
+    });
     return updated;
   } catch (error) {
     console.error('Failed to update vault settings:', error);

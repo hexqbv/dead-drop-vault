@@ -7,7 +7,11 @@ import {
   SENSITIVITY_THRESHOLDS,
   DEFAULT_SHAKE_CONFIG,
 } from '../services/shakeDetector';
-import { getSettings, VaultSettings } from '../storage/settings';
+import {
+  getSettings,
+  subscribeSettings,
+  VaultSettings,
+} from '../storage/settings';
 
 export interface UseDoubleShakeOptions {
   enabled?: boolean;
@@ -38,34 +42,42 @@ export function useDoubleShake({
     onDoubleShakeRef.current = onDoubleShake;
   }, [onDoubleShake]);
 
-  // Read current settings and update detector configuration
+  // Read current settings and subscribe to live settings updates
   useEffect(() => {
     let isMounted = true;
 
-    async function syncDetectorSettings() {
-      try {
-        const settings: VaultSettings = await getSettings();
-        if (isMounted) {
-          const threshold =
-            SENSITIVITY_THRESHOLDS[settings.sensitivity] ??
-            DEFAULT_SHAKE_CONFIG.threshold;
+    function applyConfig(settings: VaultSettings) {
+      const threshold =
+        SENSITIVITY_THRESHOLDS[settings.sensitivity] ??
+        DEFAULT_SHAKE_CONFIG.threshold;
 
-          detectorRef.current.updateConfig({
-            threshold,
-            minGapMs: settings.minGapMs,
-            maxGapMs: settings.maxGapMs,
-            cooldownMs: settings.cooldownMs,
-          });
-        }
-      } catch (err) {
-        console.error('Failed to load settings in useDoubleShake:', err);
-      }
+      detectorRef.current.updateConfig({
+        threshold,
+        minGapMs: settings.minGapMs,
+        maxGapMs: settings.maxGapMs,
+        cooldownMs: settings.cooldownMs,
+      });
     }
 
-    syncDetectorSettings();
+    getSettings()
+      .then((settings) => {
+        if (isMounted) {
+          applyConfig(settings);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load initial settings in useDoubleShake:', err);
+      });
+
+    const unsubscribe = subscribeSettings((updatedSettings) => {
+      if (isMounted) {
+        applyConfig(updatedSettings);
+      }
+    });
 
     return () => {
       isMounted = false;
+      unsubscribe();
     };
   }, []);
 
