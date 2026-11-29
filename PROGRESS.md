@@ -61,6 +61,8 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 
 - Added set and change PIN flow in `SecurityScreen.tsx` with dedicated modal, requiring existing PIN verification prior to changes, enforcing 4-6 digit boundaries, confirm step, masked dot feedback without leaking raw digits, and clear success/error state handling.
 
+- Built 'Test unlock' flow in `SecurityScreen.tsx` orchestrating biometrics and PIN fallback verification, safely displaying structured results ('success' / 'cancelled' / 'failed') without altering vault lock status.
+
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
 - Note on pacing rule: `~/wait.sh` was not present in environment; shell sleep timers are avoided per agent instructions to maintain efficient progress and autonomous execution.

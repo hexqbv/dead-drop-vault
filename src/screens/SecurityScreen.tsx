@@ -29,6 +29,8 @@ import {
 } from '../storage/settings';
 import { hasPin, setPin, verifyPin } from '../services/pin';
 import { tick, success, warning } from '../services/haptics';
+import { isBiometricAvailable, authenticateBiometric } from '../services/biometrics';
+import { useLock } from '../hooks/LockContext';
 
 interface SensorData {
   x: number;
@@ -38,6 +40,7 @@ interface SensorData {
 
 export default function SecurityScreen() {
   const router = useRouter();
+  const { suspendAutoLock, resumeAutoLock } = useLock();
 
   const [appState, setAppState] = useState<AppStateStatus>(
     (AppState.currentState ?? 'active') as AppStateStatus
@@ -56,13 +59,23 @@ export default function SecurityScreen() {
 
   // PIN flow state
   const [pinModalVisible, setPinModalVisible] = useState<boolean>(false);
-  const [pinFlowStep, setPinFlowStep] = useState<'verify_current' | 'enter_new' | 'confirm_new'>('enter_new');
+  const [pinFlowStep, setPinFlowStep] = useState<
+    'verify_current' | 'enter_new' | 'confirm_new' | 'test_pin'
+  >('enter_new');
   const [currentPinInput, setCurrentPinInput] = useState<string>('');
   const [newPinInput, setNewPinInput] = useState<string>('');
   const [confirmPinInput, setConfirmPinInput] = useState<string>('');
+  const [testPinInput, setTestPinInput] = useState<string>('');
   const [pinError, setPinError] = useState<string>('');
   const [pinSuccessMsg, setPinSuccessMsg] = useState<string>('');
   const [pinProcessing, setPinProcessing] = useState<boolean>(false);
+
+  // Test unlock flow state
+  const [testResult, setTestResult] = useState<'success' | 'cancelled' | 'failed' | null>(
+    null
+  );
+  const [testResultDetails, setTestResultDetails] = useState<string>('');
+  const [isTestingUnlock, setIsTestingUnlock] = useState<boolean>(false);
 
   const detectorRef = useRef<ShakeDetector>(new ShakeDetector());
   const prevMagRef = useRef<number>(1.0);
@@ -103,8 +116,14 @@ export default function SecurityScreen() {
     setCurrentPinInput('');
     setNewPinInput('');
     setConfirmPinInput('');
+    setTestPinInput('');
     setPinError('');
     setPinSuccessMsg('');
+    if (pinFlowStep === 'test_pin') {
+      setTestResult('cancelled');
+      setTestResultDetails('Test unlock flow cancelled by user');
+      setIsTestingUnlock(false);
+    }
   };
 
   const handlePinDigit = async (digit: string) => {
@@ -124,6 +143,10 @@ export default function SecurityScreen() {
       if (confirmPinInput.length < 6) {
         setConfirmPinInput((p) => p + digit);
       }
+    } else if (pinFlowStep === 'test_pin') {
+      if (testPinInput.length < 6) {
+        setTestPinInput((p) => p + digit);
+      }
     }
   };
 
@@ -138,6 +161,8 @@ export default function SecurityScreen() {
       setNewPinInput((p) => p.slice(0, -1));
     } else if (pinFlowStep === 'confirm_new') {
       setConfirmPinInput((p) => p.slice(0, -1));
+    } else if (pinFlowStep === 'test_pin') {
+      setTestPinInput((p) => p.slice(0, -1));
     }
   };
 
@@ -218,6 +243,85 @@ export default function SecurityScreen() {
       } finally {
         setPinProcessing(false);
       }
+    } else if (pinFlowStep === 'test_pin') {
+      if (testPinInput.length < 4 || testPinInput.length > 6) {
+        setPinError('PIN must be 4 to 6 digits.');
+        await warning();
+        return;
+      }
+
+      setPinProcessing(true);
+      try {
+        const isValid = await verifyPin(testPinInput);
+        if (isValid) {
+          await success();
+          setPinModalVisible(false);
+          setTestResult('success');
+          setTestResultDetails('PIN verified successfully (vault not unlocked)');
+        } else {
+          await warning();
+          setPinModalVisible(false);
+          setTestResult('failed');
+          setTestResultDetails('Incorrect PIN entered');
+        }
+      } catch {
+        await warning();
+        setPinModalVisible(false);
+        setTestResult('failed');
+        setTestResultDetails('PIN verification encountered an error');
+      } finally {
+        setPinProcessing(false);
+        setIsTestingUnlock(false);
+        setTestPinInput('');
+      }
+    }
+  };
+
+  const handleTestUnlock = async () => {
+    if (isTestingUnlock) return;
+    setIsTestingUnlock(true);
+    setTestResult(null);
+    setTestResultDetails('');
+
+    // 1. Run biometric authentication if hardware and enrolled credentials exist
+    const bioAvailable = await isBiometricAvailable();
+    if (bioAvailable) {
+      suspendAutoLock();
+      try {
+        const bioRes = await authenticateBiometric('Test biometric authentication');
+        if (bioRes.ok) {
+          await success();
+          setTestResult('success');
+          setTestResultDetails('Biometric authentication succeeded (vault not unlocked)');
+          setIsTestingUnlock(false);
+          return;
+        } else if (bioRes.reason === 'cancelled') {
+          // If biometric was cancelled and no PIN configured, record cancelled
+          const pinConfigured = await hasPin();
+          if (!pinConfigured) {
+            setTestResult('cancelled');
+            setTestResultDetails('Biometric prompt cancelled');
+            setIsTestingUnlock(false);
+            return;
+          }
+        }
+      } finally {
+        resumeAutoLock();
+      }
+    }
+
+    // 2. Fall back to PIN verification
+    const pinConfigured = await hasPin();
+    if (pinConfigured) {
+      setTestPinInput('');
+      setPinError('');
+      setPinFlowStep('test_pin');
+      setPinModalVisible(true);
+    } else {
+      await warning();
+      setTestResult('failed');
+      setTestResultDetails('No biometric enrollment or security PIN configured');
+      setIsTestingUnlock(false);
     }
   };
 
@@ -723,6 +827,63 @@ export default function SecurityScreen() {
                 </Text>
               </Pressable>
             </View>
+
+            <View style={styles.horizontalDivider} />
+
+            {/* Test Unlock Flow */}
+            <View style={styles.testFlowRow}>
+              <View style={styles.testFlowInfo}>
+                <Text style={styles.testFlowTitle}>Test Unlock Flow</Text>
+                <Text style={styles.testFlowSubtitle}>
+                  Simulate biometric and PIN verification without unlocking vault
+                </Text>
+              </View>
+              <Pressable
+                onPress={handleTestUnlock}
+                disabled={isTestingUnlock}
+                style={({ pressed }) => [
+                  styles.testActionBtn,
+                  isTestingUnlock && styles.testActionBtnDisabled,
+                  pressed && styles.buttonPressed,
+                ]}
+              >
+                <Text style={styles.testActionBtnText}>
+                  {isTestingUnlock ? 'Testing…' : 'Test Unlock'}
+                </Text>
+              </Pressable>
+            </View>
+
+            {testResult && (
+              <View
+                style={[
+                  styles.testResultBox,
+                  testResult === 'success' && styles.testResultBoxSuccess,
+                  testResult === 'cancelled' && styles.testResultBoxCancelled,
+                  testResult === 'failed' && styles.testResultBoxFailed,
+                ]}
+              >
+                <View style={styles.testResultHeader}>
+                  <Text
+                    style={[
+                      styles.testResultBadge,
+                      testResult === 'success' && styles.testResultBadgeSuccess,
+                      testResult === 'cancelled' && styles.testResultBadgeCancelled,
+                      testResult === 'failed' && styles.testResultBadgeFailed,
+                    ]}
+                  >
+                    {testResult === 'success'
+                      ? 'RESULT: SUCCESS'
+                      : testResult === 'cancelled'
+                      ? 'RESULT: CANCELLED'
+                      : 'RESULT: FAILED'}
+                  </Text>
+                  <Text style={styles.testResultVaultStatus}>Vault Locked</Text>
+                </View>
+                {testResultDetails ? (
+                  <Text style={styles.testResultDetailText}>{testResultDetails}</Text>
+                ) : null}
+              </View>
+            )}
           </View>
         </View>
 
@@ -757,7 +918,11 @@ export default function SecurityScreen() {
               <Text style={styles.modalCancelText}>Cancel</Text>
             </Pressable>
             <Text style={styles.modalHeaderTitle}>
-              {hasConfiguredPin ? 'Security PIN' : 'Set PIN'}
+              {pinFlowStep === 'test_pin'
+                ? 'Test Unlock'
+                : hasConfiguredPin
+                ? 'Security PIN'
+                : 'Set PIN'}
             </Text>
             <View style={styles.modalHeaderSpacer} />
           </View>
@@ -770,14 +935,18 @@ export default function SecurityScreen() {
                 ? hasConfiguredPin
                   ? 'ENTER NEW PIN'
                   : 'CREATE SECURITY PIN'
-                : 'CONFIRM NEW PIN'}
+                : pinFlowStep === 'confirm_new'
+                ? 'CONFIRM NEW PIN'
+                : 'TEST PIN AUTHENTICATION'}
             </Text>
             <Text style={styles.pinStepSubtitle}>
               {pinFlowStep === 'verify_current'
                 ? 'Enter your current PIN to authorize this change'
                 : pinFlowStep === 'enter_new'
                 ? 'Choose a 4 to 6 digit security PIN'
-                : 'Re-enter your new PIN to confirm'}
+                : pinFlowStep === 'confirm_new'
+                ? 'Re-enter your new PIN to confirm'
+                : 'Enter PIN to test authentication without unlocking vault'}
             </Text>
 
             {/* Masked PIN dots - never display raw PIN digits */}
@@ -788,7 +957,9 @@ export default function SecurityScreen() {
                     ? currentPinInput.length
                     : pinFlowStep === 'enter_new'
                     ? newPinInput.length
-                    : confirmPinInput.length;
+                    : pinFlowStep === 'confirm_new'
+                    ? confirmPinInput.length
+                    : testPinInput.length;
                 const isFilled = idx < activeLen;
                 return (
                   <View
@@ -881,7 +1052,9 @@ export default function SecurityScreen() {
                     ? currentPinInput.length
                     : pinFlowStep === 'enter_new'
                     ? newPinInput.length
-                    : confirmPinInput.length;
+                    : pinFlowStep === 'confirm_new'
+                    ? confirmPinInput.length
+                    : testPinInput.length;
                 const canSubmit = activeLen >= 4 && activeLen <= 6;
                 return (
                   <Pressable
@@ -903,7 +1076,11 @@ export default function SecurityScreen() {
                           : styles.keySubmitTextDisabled,
                       ]}
                     >
-                      {pinFlowStep === 'confirm_new' ? 'Save' : 'Next'}
+                      {pinFlowStep === 'confirm_new'
+                        ? 'Save'
+                        : pinFlowStep === 'test_pin'
+                        ? 'Test'
+                        : 'Next'}
                     </Text>
                   </Pressable>
                 );
@@ -1235,6 +1412,92 @@ const styles = StyleSheet.create({
     color: theme.colors.accent,
     fontSize: theme.fontSizes.xs,
     fontWeight: '700',
+  },
+  testFlowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: theme.spacing.xs,
+    gap: theme.spacing.md,
+  },
+  testFlowInfo: {
+    flex: 1,
+  },
+  testFlowTitle: {
+    fontSize: theme.fontSizes.sm,
+    fontWeight: '700',
+    color: theme.colors.text,
+    marginBottom: 2,
+  },
+  testFlowSubtitle: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.textSubtle,
+    lineHeight: 18,
+  },
+  testActionBtn: {
+    backgroundColor: theme.colors.surfaceMuted,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radii.sm,
+    paddingVertical: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.md,
+  },
+  testActionBtnDisabled: {
+    opacity: 0.5,
+  },
+  testActionBtnText: {
+    color: theme.colors.text,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+  },
+  testResultBox: {
+    marginTop: theme.spacing.sm,
+    padding: theme.spacing.sm,
+    borderRadius: theme.radii.sm,
+    borderWidth: 1,
+  },
+  testResultBoxSuccess: {
+    backgroundColor: 'rgba(34, 197, 94, 0.1)',
+    borderColor: theme.colors.accent,
+  },
+  testResultBoxCancelled: {
+    backgroundColor: 'rgba(234, 179, 8, 0.1)',
+    borderColor: '#eab308',
+  },
+  testResultBoxFailed: {
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderColor: theme.colors.danger,
+  },
+  testResultHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  testResultBadge: {
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  testResultBadgeSuccess: {
+    color: theme.colors.accent,
+  },
+  testResultBadgeCancelled: {
+    color: '#eab308',
+  },
+  testResultBadgeFailed: {
+    color: theme.colors.danger,
+  },
+  testResultVaultStatus: {
+    fontSize: theme.fontSizes.xs - 1,
+    fontWeight: '700',
+    color: theme.colors.textSubtle,
+    textTransform: 'uppercase',
+  },
+  testResultDetailText: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.textSubtle,
+    lineHeight: 18,
   },
   modalSafeArea: {
     flex: 1,
