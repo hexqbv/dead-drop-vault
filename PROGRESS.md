@@ -45,6 +45,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Created cue fetch service (`src/services/cue.ts`) calling GET `https://dummyjson.com/quotes/random` with an 8s AbortController timeout, returning typed `{ ok: true, cue } | { ok: false, error }`, never throwing, sending no note data.
 - Built `CueCard` component (`src/components/CueCard.tsx`) rendered in Vault FlatList header with loading, error/retry, quote/author states, and "+ Save as note" action (enabled when unlocked).
 - Added AsyncStorage caching for the last successful cue with `fetchedAt`, immediate launch restoration from cache followed by network refresh, and offline indicator label in `CueCard`.
+- Installed `@react-native-community/netinfo`, wired automatic cue re-fetching on foreground AppState active (throttled to at most once per 5 minutes), reconnect re-fetching when returning from offline, in-flight request deduplication, and list pull-to-refresh sync.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.

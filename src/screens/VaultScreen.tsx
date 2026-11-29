@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,9 +7,12 @@ import {
   ActivityIndicator,
   RefreshControl,
   Pressable,
+  AppState,
+  AppStateStatus,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import NetInfo from '@react-native-community/netinfo';
 import { theme } from '../theme';
 import { Note } from '../types/note';
 import { getNotes, saveNote } from '../storage/notes';
@@ -33,28 +36,42 @@ export default function VaultScreen() {
   const [cueError, setCueError] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(false);
 
+  const inFlightRef = useRef(false);
+  const lastFetchedAtRef = useRef(0);
+  const wasOfflineRef = useRef(false);
+
   const loadCue = useCallback(async () => {
-    setCueError(null);
-    const res = await fetchCue();
-    if (res.ok) {
-      setCue(res.cue);
-      setCueError(null);
-      setIsOffline(false);
-    } else {
-      if (res.cachedCue) {
-        setCue(res.cachedCue);
-        setIsOffline(true);
-        setCueError(null);
-      } else {
-        setIsOffline(true);
-        setCueError(res.error);
-      }
+    if (inFlightRef.current) {
+      return;
     }
-    setCueLoading(false);
+    inFlightRef.current = true;
+    setCueError(null);
+
+    try {
+      const res = await fetchCue();
+      if (res.ok) {
+        setCue(res.cue);
+        setCueError(null);
+        setIsOffline(false);
+        lastFetchedAtRef.current = Date.now();
+      } else {
+        if (res.cachedCue) {
+          setCue(res.cachedCue);
+          setIsOffline(true);
+          setCueError(null);
+        } else {
+          setIsOffline(true);
+          setCueError(res.error);
+        }
+      }
+    } finally {
+      inFlightRef.current = false;
+      setCueLoading(false);
+    }
   }, []);
 
+  // On launch show cached cue immediately, then refresh
   useEffect(() => {
-    // On launch show cached cue immediately, then refresh
     getCachedCue().then((cached) => {
       if (cached) {
         setCue(cached.cue);
@@ -62,6 +79,42 @@ export default function VaultScreen() {
       }
       loadCue();
     });
+  }, [loadCue]);
+
+  // Re-fetch when AppState becomes 'active' (at most once per 5 minutes)
+  useEffect(() => {
+    const subscription = AppState.addEventListener(
+      'change',
+      (nextState: AppStateStatus) => {
+        if (nextState === 'active') {
+          const now = Date.now();
+          if (now - lastFetchedAtRef.current >= 5 * 60 * 1000) {
+            loadCue();
+          }
+        }
+      }
+    );
+    return () => {
+      subscription.remove();
+    };
+  }, [loadCue]);
+
+  // Re-fetch when connectivity returns after being offline
+  useEffect(() => {
+    const unsubscribe = NetInfo.addEventListener((state) => {
+      const online = Boolean(state.isConnected && state.isInternetReachable !== false);
+      if (!online) {
+        wasOfflineRef.current = true;
+        setIsOffline(true);
+      } else if (wasOfflineRef.current) {
+        wasOfflineRef.current = false;
+        loadCue();
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
   }, [loadCue]);
 
   const loadVaultNotes = useCallback(async () => {
