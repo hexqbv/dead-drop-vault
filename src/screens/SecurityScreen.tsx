@@ -25,6 +25,7 @@ import {
   getSettings,
   updateSettings,
   ShakeSensitivity,
+  AutoLockOption,
   DEFAULT_SETTINGS,
 } from '../storage/settings';
 import { hasPin, setPin, verifyPin } from '../services/pin';
@@ -56,6 +57,7 @@ export default function SecurityScreen() {
   const [cooldownMs, setCooldownMs] = useState<number>(DEFAULT_SETTINGS.cooldownMs);
   const [requireSecondFactor, setRequireSecondFactor] = useState<boolean>(true);
   const [hasConfiguredPin, setHasConfiguredPin] = useState<boolean>(false);
+  const [autoLock, setAutoLock] = useState<AutoLockOption>('background');
 
   // PIN flow state
   const [pinModalVisible, setPinModalVisible] = useState<boolean>(false);
@@ -89,6 +91,7 @@ export default function SecurityScreen() {
         setMaxGapMs(s.maxGapMs);
         setCooldownMs(s.cooldownMs);
         setRequireSecondFactor(s.requireSecondFactor);
+        setAutoLock(s.autoLock);
       })
       .catch(() => {});
 
@@ -96,6 +99,16 @@ export default function SecurityScreen() {
       .then(setHasConfiguredPin)
       .catch(() => setHasConfiguredPin(false));
   }, []);
+
+  const handleAutoLockChange = async (option: AutoLockOption) => {
+    setAutoLock(option);
+    await tick();
+    try {
+      await updateSettings({ autoLock: option });
+    } catch (err) {
+      console.error('Failed to update autoLock setting:', err);
+    }
+  };
 
   const handleStartPinFlow = () => {
     setPinError('');
@@ -891,9 +904,70 @@ export default function SecurityScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>AUTO-LOCK</Text>
           <View style={styles.card}>
-            <Text style={styles.placeholderText}>
-              Automated inactivity timeouts and app backgrounding security rules.
+            <Text style={styles.fieldLabel}>AUTO-LOCK POLICY</Text>
+            <Text style={styles.autoLockSubtitle}>
+              Configure automated vault re-locking policy and inactivity timers.
             </Text>
+
+            <View style={styles.optionsList}>
+              {[
+                {
+                  id: 'background' as AutoLockOption,
+                  label: 'Immediate on background',
+                  hint: 'Locks vault immediately when leaving the application',
+                },
+                {
+                  id: '30s' as AutoLockOption,
+                  label: '30s',
+                  hint: 'Locks after 30 seconds of inactivity or upon backgrounding',
+                },
+                {
+                  id: '60s' as AutoLockOption,
+                  label: '60s',
+                  hint: 'Locks after 60 seconds of inactivity or upon backgrounding',
+                },
+                {
+                  id: 'never' as AutoLockOption,
+                  label: 'Never while active',
+                  hint: 'Does not lock during inactivity; locks on app backgrounding',
+                },
+              ].map((opt, idx, arr) => {
+                const isSelected = autoLock === opt.id;
+                return (
+                  <View key={opt.id}>
+                    <Pressable
+                      onPress={() => handleAutoLockChange(opt.id)}
+                      style={({ pressed }) => [
+                        styles.autoLockOptionRow,
+                        isSelected && styles.autoLockOptionRowSelected,
+                        pressed && styles.buttonPressed,
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.radioCircle,
+                          isSelected && styles.radioCircleSelected,
+                        ]}
+                      >
+                        {isSelected && <View style={styles.radioDot} />}
+                      </View>
+                      <View style={styles.autoLockOptionContent}>
+                        <Text
+                          style={[
+                            styles.autoLockOptionTitle,
+                            isSelected && styles.autoLockOptionTitleSelected,
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                        <Text style={styles.autoLockOptionHint}>{opt.hint}</Text>
+                      </View>
+                    </Pressable>
+                    {idx < arr.length - 1 && <View style={styles.optionDivider} />}
+                  </View>
+                );
+              })}
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -1635,6 +1709,71 @@ const styles = StyleSheet.create({
   },
   keyPressed: {
     opacity: 0.5,
+  },
+  autoLockSubtitle: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.textSubtle,
+    lineHeight: 18,
+    marginBottom: theme.spacing.sm,
+  },
+  optionsList: {
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    overflow: 'hidden',
+  },
+  autoLockOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    gap: theme.spacing.md,
+  },
+  autoLockOptionRowSelected: {
+    backgroundColor: 'rgba(34, 197, 94, 0.05)',
+  },
+  radioCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+  },
+  radioCircleSelected: {
+    borderColor: theme.colors.accent,
+  },
+  radioDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: theme.colors.accent,
+  },
+  autoLockOptionContent: {
+    flex: 1,
+  },
+  autoLockOptionTitle: {
+    fontSize: theme.fontSizes.sm,
+    fontWeight: '600',
+    color: theme.colors.text,
+    marginBottom: 2,
+  },
+  autoLockOptionTitleSelected: {
+    color: theme.colors.accent,
+    fontWeight: '700',
+  },
+  autoLockOptionHint: {
+    fontSize: theme.fontSizes.xs - 1,
+    color: theme.colors.textSubtle,
+    lineHeight: 16,
+  },
+  optionDivider: {
+    height: 1,
+    backgroundColor: theme.colors.border,
+    marginLeft: theme.spacing.md + 20 + theme.spacing.md,
   },
   buttonPressed: {
     opacity: 0.7,

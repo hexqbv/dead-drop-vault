@@ -63,6 +63,8 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 
 - Built 'Test unlock' flow in `SecurityScreen.tsx` orchestrating biometrics and PIN fallback verification, safely displaying structured results ('success' / 'cancelled' / 'failed') without altering vault lock status.
 
+- Added auto-lock policy selector in `SecurityScreen.tsx` supporting 'Immediate on background', '30s', '60s', and 'Never while active' with live persistence and instantaneous application in `LockContext` via settings subscription.
+
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
 - Note on pacing rule: `~/wait.sh` was not present in environment; shell sleep timers are avoided per agent instructions to maintain efficient progress and autonomous execution.

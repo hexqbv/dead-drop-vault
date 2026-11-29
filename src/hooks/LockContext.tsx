@@ -8,7 +8,11 @@ import React, {
   ReactNode,
 } from 'react';
 import { AppState, AppStateStatus, View, StyleSheet } from 'react-native';
-import { getSettings } from '../storage/settings';
+import {
+  getSettings,
+  subscribeSettings,
+  AutoLockOption,
+} from '../storage/settings';
 import { lock as lockHaptic } from '../services/haptics';
 
 interface LockContextType {
@@ -70,40 +74,54 @@ export function LockProvider({ children }: { children: ReactNode }) {
     };
   }, [lock]);
 
-  // Idle timer setup when unlocked
+  // Idle timer setup and live settings listener when unlocked
   useEffect(() => {
+    let isMounted = true;
+
+    function applyAutoLock(option: AutoLockOption) {
+      if (!isUnlocked) {
+        timeoutLimitRef.current = null;
+        setRemainingSeconds(null);
+        return;
+      }
+
+      let seconds: number | null = null;
+      if (option === '30s') {
+        seconds = 30;
+      } else if (option === '60s' || option === '1m') {
+        seconds = 60;
+      }
+
+      timeoutLimitRef.current = seconds;
+      setRemainingSeconds(seconds);
+    }
+
     if (!isUnlocked) {
       timeoutLimitRef.current = null;
       setRemainingSeconds(null);
-      return;
+    } else {
+      getSettings()
+        .then((settings) => {
+          if (isMounted) {
+            applyAutoLock(settings.autoLock);
+          }
+        })
+        .catch(() => {
+          if (isMounted) {
+            applyAutoLock('background');
+          }
+        });
     }
 
-    let isMounted = true;
-
-    async function initIdleTimer() {
-      try {
-        const settings = await getSettings();
-        if (!isMounted) return;
-
-        let seconds: number | null = null;
-        if (settings.autoLock === '30s') {
-          seconds = 30;
-        } else if (settings.autoLock === '60s' || settings.autoLock === '1m') {
-          seconds = 60;
-        }
-
-        timeoutLimitRef.current = seconds;
-        setRemainingSeconds(seconds);
-      } catch {
-        timeoutLimitRef.current = null;
-        setRemainingSeconds(null);
+    const unsubscribe = subscribeSettings((updatedSettings) => {
+      if (isMounted) {
+        applyAutoLock(updatedSettings.autoLock);
       }
-    }
-
-    initIdleTimer();
+    });
 
     return () => {
       isMounted = false;
+      unsubscribe();
     };
   }, [isUnlocked]);
 
@@ -123,7 +141,7 @@ export function LockProvider({ children }: { children: ReactNode }) {
         if (prev === null) return null;
         if (prev <= 1) {
           clearInterval(interval);
-          lockHaptic().catch(() => {});
+          lockHaptic().catch(() => { });
           lock();
           return null;
         }
