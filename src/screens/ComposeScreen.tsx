@@ -83,7 +83,8 @@ export default function ComposeScreen() {
 
     if (noteId) {
       getNoteById(noteId).then((existing) => {
-        if (existing && isMounted) {
+        if (!isMounted) return;
+        if (existing) {
           setTitle(existing.title);
           setTag(existing.tag);
           setBody(existing.body);
@@ -91,6 +92,9 @@ export default function ComposeScreen() {
           setExistingCreatedAt(existing.createdAt);
           setExistingNotificationId(existing.notificationId);
           setReminderOption(existing.reminderOption || (existing.notificationId ? '1h' : 'none'));
+        } else {
+          Alert.alert('Notice', 'The requested field note could not be found.');
+          router.replace('/');
         }
         isLoadedRef.current = true;
       });
@@ -365,7 +369,12 @@ export default function ComposeScreen() {
               return (
                 <Pressable
                   key={t}
-                  onPress={() => setTag(t)}
+                  onPress={() => {
+                    setTag(t);
+                    if (t !== 'Check-in') {
+                      setReminderOption('none');
+                    }
+                  }}
                   style={({ pressed }) => [
                     styles.tagChip,
                     isSelected ? styles.tagChipActive : styles.tagChipInactive,
