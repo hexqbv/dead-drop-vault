@@ -55,6 +55,8 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 
 - Added settings change subscription (`subscribeSettings`) in `src/storage/settings.ts`, wired `useDoubleShake` to sync sensitivity and detector thresholds live without app restart, and built Low / Medium / High sensitivity preset selector UI in `SecurityScreen.tsx`.
 
+- Added bounded stepper controls in `SecurityScreen.tsx` for `minGapMs`, `maxGapMs`, and `cooldownMs` temporal tuning, plus a 'Reset to defaults' action, persisting changes to settings and applying them live to the double-shake detector.
+
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
 - Note on pacing rule: `~/wait.sh` was not present in environment; shell sleep timers are avoided per agent instructions to maintain efficient progress and autonomous execution.
