@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Note, NoteTag } from '../types/note';
+import { deleteAttachment } from '../services/attachments';
 
 const NOTES_STORAGE_KEY = '@dead_drop_vault_notes';
 const SEEDED_FLAG_KEY = '@dead_drop_vault_seeded';
@@ -143,6 +144,10 @@ export async function saveNote(note: Note): Promise<void> {
 export async function deleteNote(id: string): Promise<void> {
   try {
     const currentNotes = await getNotes();
+    const noteToDelete = currentNotes.find((n) => n.id === id);
+    if (noteToDelete?.imageUri) {
+      await deleteAttachment(noteToDelete.imageUri);
+    }
     const filteredNotes = currentNotes.filter((n) => n.id !== id);
     await AsyncStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(filteredNotes));
   } catch (error) {

@@ -27,6 +27,7 @@ import {
 } from '../storage/notes';
 import { success, warning } from '../services/haptics';
 import { useLock } from '../hooks/LockContext';
+import { persistAttachment, deleteAttachment } from '../services/attachments';
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
@@ -129,11 +130,29 @@ export default function ComposeScreen() {
     }
   };
 
-  const handleUseStagedPhoto = () => {
-    if (stagingImageUri) {
-      setImageUri(stagingImageUri);
+  const handleUseStagedPhoto = async () => {
+    if (!stagingImageUri) return;
+
+    try {
+      // Determine note ID to associate persistent attachment filename
+      const targetId = noteId || `note-${Date.now()}`;
+      // Temporary picker URI -> Persistent Document Directory URI
+      // (Temporary files are liable to OS cache deletion, while document directory files persist)
+      const persistentUri = await persistAttachment(stagingImageUri, targetId);
+
+      // If there was an old attached photo that is being replaced, clean it up
+      if (imageUri && imageUri !== persistentUri) {
+        await deleteAttachment(imageUri);
+      }
+
+      setImageUri(persistentUri);
       setStagingImageUri(null);
       setPermissionError(null);
+    } catch (err) {
+      console.error('Failed to persist photo attachment:', err);
+      // Fallback: use current URI if copy fails
+      setImageUri(stagingImageUri);
+      setStagingImageUri(null);
     }
   };
 
@@ -141,7 +160,10 @@ export default function ComposeScreen() {
     setStagingImageUri(null);
   };
 
-  const handleRemovePhoto = () => {
+  const handleRemovePhoto = async () => {
+    if (imageUri) {
+      await deleteAttachment(imageUri);
+    }
     setImageUri(undefined);
     setStagingImageUri(null);
   };

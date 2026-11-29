@@ -1,7 +1,8 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, Pressable, Image } from 'react-native';
 import { Note, NoteTag } from '../types/note';
 import { theme } from '../theme';
+import { checkAttachmentExists } from '../services/attachments';
 
 interface NoteCardProps {
   note: Note;
@@ -37,13 +38,22 @@ function formatTimestamp(timestamp: number): string {
 
 export function NoteCard({ note, locked, onPress }: NoteCardProps) {
   const tagColors = getTagColors(note.tag);
+  const [fileExists, setFileExists] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (note.imageUri) {
+      setFileExists(checkAttachmentExists(note.imageUri));
+    }
+  }, [note.imageUri]);
 
   return (
-    <TouchableOpacity
-      style={styles.card}
+    <Pressable
+      style={({ pressed }) => [
+        styles.card,
+        pressed && !locked && styles.cardPressed,
+      ]}
       onPress={onPress}
       disabled={locked}
-      activeOpacity={locked ? 1 : 0.7}
     >
       <View style={styles.headerRow}>
         <Text style={styles.title} numberOfLines={1}>
@@ -55,6 +65,33 @@ export function NoteCard({ note, locked, onPress }: NoteCardProps) {
       </View>
 
       <Text style={styles.timestamp}>{formatTimestamp(note.createdAt)}</Text>
+
+      {/* Attached photo thumbnail */}
+      {!!note.imageUri && (
+        <View style={styles.thumbnailWrapper}>
+          {!fileExists ? (
+            <View style={styles.missingPhotoContainer}>
+              <Text style={styles.missingPhotoText}>Photo unavailable</Text>
+            </View>
+          ) : locked ? (
+            <View style={styles.maskedPhotoContainer}>
+              <Image
+                source={{ uri: note.imageUri }}
+                style={styles.photoThumbnail}
+                blurRadius={24}
+                resizeMode="cover"
+              />
+              <View style={styles.photoDarkOverlay} />
+            </View>
+          ) : (
+            <Image
+              source={{ uri: note.imageUri }}
+              style={styles.photoThumbnail}
+              resizeMode="cover"
+            />
+          )}
+        </View>
+      )}
 
       <View style={styles.bodyContainer}>
         {locked ? (
@@ -68,7 +105,7 @@ export function NoteCard({ note, locked, onPress }: NoteCardProps) {
           <Text style={styles.bodyText}>{note.body}</Text>
         )}
       </View>
-    </TouchableOpacity>
+    </Pressable>
   );
 }
 
@@ -133,5 +170,45 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
     color: theme.colors.textMuted,
     marginTop: 2,
+  },
+  cardPressed: {
+    opacity: 0.7,
+  },
+  thumbnailWrapper: {
+    marginBottom: theme.spacing.sm,
+    borderRadius: theme.radii.sm,
+    overflow: 'hidden',
+  },
+  photoThumbnail: {
+    width: '100%',
+    height: 120,
+    borderRadius: theme.radii.sm,
+    backgroundColor: theme.colors.surfaceMuted,
+  },
+  maskedPhotoContainer: {
+    position: 'relative',
+    width: '100%',
+    height: 120,
+    borderRadius: theme.radii.sm,
+    overflow: 'hidden',
+  },
+  photoDarkOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(5, 7, 10, 0.65)',
+  },
+  missingPhotoContainer: {
+    width: '100%',
+    height: 60,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  missingPhotoText: {
+    color: theme.colors.textMuted,
+    fontSize: theme.fontSizes.xs,
+    fontStyle: 'italic',
   },
 });
