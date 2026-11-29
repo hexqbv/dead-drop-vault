@@ -6,6 +6,7 @@ import {
   ScrollView,
   Pressable,
   Switch,
+  Modal,
   AppState,
   AppStateStatus,
 } from 'react-native';
@@ -26,6 +27,8 @@ import {
   ShakeSensitivity,
   DEFAULT_SETTINGS,
 } from '../storage/settings';
+import { hasPin, setPin, verifyPin } from '../services/pin';
+import { tick, success, warning } from '../services/haptics';
 
 interface SensorData {
   x: number;
@@ -49,11 +52,22 @@ export default function SecurityScreen() {
   const [maxGapMs, setMaxGapMs] = useState<number>(DEFAULT_SETTINGS.maxGapMs);
   const [cooldownMs, setCooldownMs] = useState<number>(DEFAULT_SETTINGS.cooldownMs);
   const [requireSecondFactor, setRequireSecondFactor] = useState<boolean>(true);
+  const [hasConfiguredPin, setHasConfiguredPin] = useState<boolean>(false);
+
+  // PIN flow state
+  const [pinModalVisible, setPinModalVisible] = useState<boolean>(false);
+  const [pinFlowStep, setPinFlowStep] = useState<'verify_current' | 'enter_new' | 'confirm_new'>('enter_new');
+  const [currentPinInput, setCurrentPinInput] = useState<string>('');
+  const [newPinInput, setNewPinInput] = useState<string>('');
+  const [confirmPinInput, setConfirmPinInput] = useState<string>('');
+  const [pinError, setPinError] = useState<string>('');
+  const [pinSuccessMsg, setPinSuccessMsg] = useState<string>('');
+  const [pinProcessing, setPinProcessing] = useState<boolean>(false);
 
   const detectorRef = useRef<ShakeDetector>(new ShakeDetector());
   const prevMagRef = useRef<number>(1.0);
 
-  // Load saved settings on mount
+  // Load saved settings & PIN status on mount
   useEffect(() => {
     getSettings()
       .then((s) => {
@@ -64,7 +78,148 @@ export default function SecurityScreen() {
         setRequireSecondFactor(s.requireSecondFactor);
       })
       .catch(() => {});
+
+    hasPin()
+      .then(setHasConfiguredPin)
+      .catch(() => setHasConfiguredPin(false));
   }, []);
+
+  const handleStartPinFlow = () => {
+    setPinError('');
+    setPinSuccessMsg('');
+    setCurrentPinInput('');
+    setNewPinInput('');
+    setConfirmPinInput('');
+    if (hasConfiguredPin) {
+      setPinFlowStep('verify_current');
+    } else {
+      setPinFlowStep('enter_new');
+    }
+    setPinModalVisible(true);
+  };
+
+  const handleCancelPinFlow = () => {
+    setPinModalVisible(false);
+    setCurrentPinInput('');
+    setNewPinInput('');
+    setConfirmPinInput('');
+    setPinError('');
+    setPinSuccessMsg('');
+  };
+
+  const handlePinDigit = async (digit: string) => {
+    if (pinProcessing) return;
+    await tick();
+    setPinError('');
+
+    if (pinFlowStep === 'verify_current') {
+      if (currentPinInput.length < 6) {
+        setCurrentPinInput((p) => p + digit);
+      }
+    } else if (pinFlowStep === 'enter_new') {
+      if (newPinInput.length < 6) {
+        setNewPinInput((p) => p + digit);
+      }
+    } else if (pinFlowStep === 'confirm_new') {
+      if (confirmPinInput.length < 6) {
+        setConfirmPinInput((p) => p + digit);
+      }
+    }
+  };
+
+  const handlePinDelete = async () => {
+    if (pinProcessing) return;
+    await tick();
+    setPinError('');
+
+    if (pinFlowStep === 'verify_current') {
+      setCurrentPinInput((p) => p.slice(0, -1));
+    } else if (pinFlowStep === 'enter_new') {
+      setNewPinInput((p) => p.slice(0, -1));
+    } else if (pinFlowStep === 'confirm_new') {
+      setConfirmPinInput((p) => p.slice(0, -1));
+    }
+  };
+
+  const handlePinSubmit = async () => {
+    if (pinProcessing) return;
+
+    if (pinFlowStep === 'verify_current') {
+      if (currentPinInput.length < 4 || currentPinInput.length > 6) {
+        setPinError('Current PIN must be 4 to 6 digits.');
+        await warning();
+        return;
+      }
+      setPinProcessing(true);
+      try {
+        const isValid = await verifyPin(currentPinInput);
+        if (isValid) {
+          await success();
+          setPinError('');
+          setCurrentPinInput('');
+          setPinFlowStep('enter_new');
+        } else {
+          await warning();
+          setCurrentPinInput('');
+          setPinError('Incorrect current PIN. Please try again.');
+        }
+      } catch {
+        await warning();
+        setPinError('Failed to verify current PIN.');
+      } finally {
+        setPinProcessing(false);
+      }
+    } else if (pinFlowStep === 'enter_new') {
+      if (newPinInput.length < 4 || newPinInput.length > 6) {
+        setPinError('New PIN must be 4 to 6 digits.');
+        await warning();
+        return;
+      }
+      await tick();
+      setPinError('');
+      setPinFlowStep('confirm_new');
+    } else if (pinFlowStep === 'confirm_new') {
+      if (confirmPinInput.length < 4 || confirmPinInput.length > 6) {
+        setPinError('PIN must be 4 to 6 digits.');
+        await warning();
+        return;
+      }
+      if (confirmPinInput !== newPinInput) {
+        await warning();
+        setPinError('PINs do not match. Please re-enter.');
+        setConfirmPinInput('');
+        setNewPinInput('');
+        setPinFlowStep('enter_new');
+        return;
+      }
+
+      setPinProcessing(true);
+      try {
+        const res = await setPin(confirmPinInput);
+        if (res.success) {
+          await success();
+          setHasConfiguredPin(true);
+          setPinSuccessMsg('PIN successfully updated and encrypted.');
+          setPinError('');
+          setTimeout(() => {
+            setPinModalVisible(false);
+            setCurrentPinInput('');
+            setNewPinInput('');
+            setConfirmPinInput('');
+            setPinSuccessMsg('');
+          }, 900);
+        } else {
+          await warning();
+          setPinError(res.error || 'Failed to save PIN.');
+        }
+      } catch {
+        await warning();
+        setPinError('An unexpected error occurred saving PIN.');
+      } finally {
+        setPinProcessing(false);
+      }
+    }
+  };
 
   const handleToggleSecondFactor = async (value: boolean) => {
     setRequireSecondFactor(value);
@@ -543,6 +698,31 @@ export default function SecurityScreen() {
                 </Text>
               </View>
             )}
+
+            <View style={styles.horizontalDivider} />
+
+            {/* PIN Configuration */}
+            <View style={styles.pinConfigRow}>
+              <View style={styles.pinConfigInfo}>
+                <Text style={styles.pinConfigTitle}>Security PIN</Text>
+                <Text style={styles.pinConfigSubtitle}>
+                  {hasConfiguredPin
+                    ? 'Encrypted salted SHA-256 PIN configured'
+                    : 'No PIN set — required for vault fallback'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={handleStartPinFlow}
+                style={({ pressed }) => [
+                  styles.pinActionBtn,
+                  pressed && styles.buttonPressed,
+                ]}
+              >
+                <Text style={styles.pinActionBtnText}>
+                  {hasConfiguredPin ? 'Change PIN' : 'Set PIN'}
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </View>
 
@@ -556,6 +736,182 @@ export default function SecurityScreen() {
           </View>
         </View>
       </ScrollView>
+
+      {/* PIN Setup / Change Modal */}
+      <Modal
+        visible={pinModalVisible}
+        animationType="slide"
+        transparent={false}
+        onRequestClose={handleCancelPinFlow}
+      >
+        <SafeAreaView style={styles.modalSafeArea} edges={['top', 'left', 'right', 'bottom']}>
+          <View style={styles.modalHeader}>
+            <Pressable
+              onPress={handleCancelPinFlow}
+              style={({ pressed }) => [
+                styles.modalCancelBtn,
+                pressed && styles.buttonPressed,
+              ]}
+              hitSlop={8}
+            >
+              <Text style={styles.modalCancelText}>Cancel</Text>
+            </Pressable>
+            <Text style={styles.modalHeaderTitle}>
+              {hasConfiguredPin ? 'Security PIN' : 'Set PIN'}
+            </Text>
+            <View style={styles.modalHeaderSpacer} />
+          </View>
+
+          <View style={styles.modalBody}>
+            <Text style={styles.pinStepTitle}>
+              {pinFlowStep === 'verify_current'
+                ? 'VERIFY CURRENT PIN'
+                : pinFlowStep === 'enter_new'
+                ? hasConfiguredPin
+                  ? 'ENTER NEW PIN'
+                  : 'CREATE SECURITY PIN'
+                : 'CONFIRM NEW PIN'}
+            </Text>
+            <Text style={styles.pinStepSubtitle}>
+              {pinFlowStep === 'verify_current'
+                ? 'Enter your current PIN to authorize this change'
+                : pinFlowStep === 'enter_new'
+                ? 'Choose a 4 to 6 digit security PIN'
+                : 'Re-enter your new PIN to confirm'}
+            </Text>
+
+            {/* Masked PIN dots - never display raw PIN digits */}
+            <View style={styles.dotsRow}>
+              {[0, 1, 2, 3, 4, 5].map((idx) => {
+                const activeLen =
+                  pinFlowStep === 'verify_current'
+                    ? currentPinInput.length
+                    : pinFlowStep === 'enter_new'
+                    ? newPinInput.length
+                    : confirmPinInput.length;
+                const isFilled = idx < activeLen;
+                return (
+                  <View
+                    key={idx}
+                    style={[styles.pinDot, isFilled && styles.pinDotFilled]}
+                  />
+                );
+              })}
+            </View>
+
+            {/* Error / Success feedback */}
+            <View style={styles.feedbackContainer}>
+              {pinError ? <Text style={styles.pinErrorText}>{pinError}</Text> : null}
+              {pinSuccessMsg ? (
+                <Text style={styles.pinSuccessText}>{pinSuccessMsg}</Text>
+              ) : null}
+            </View>
+          </View>
+
+          {/* Keypad */}
+          <View style={styles.keypad}>
+            <View style={styles.keyRow}>
+              {['1', '2', '3'].map((digit) => (
+                <Pressable
+                  key={digit}
+                  onPress={() => handlePinDigit(digit)}
+                  style={({ pressed }) => [
+                    styles.keyBtn,
+                    pressed && styles.keyPressed,
+                  ]}
+                >
+                  <Text style={styles.keyDigitText}>{digit}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={styles.keyRow}>
+              {['4', '5', '6'].map((digit) => (
+                <Pressable
+                  key={digit}
+                  onPress={() => handlePinDigit(digit)}
+                  style={({ pressed }) => [
+                    styles.keyBtn,
+                    pressed && styles.keyPressed,
+                  ]}
+                >
+                  <Text style={styles.keyDigitText}>{digit}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={styles.keyRow}>
+              {['7', '8', '9'].map((digit) => (
+                <Pressable
+                  key={digit}
+                  onPress={() => handlePinDigit(digit)}
+                  style={({ pressed }) => [
+                    styles.keyBtn,
+                    pressed && styles.keyPressed,
+                  ]}
+                >
+                  <Text style={styles.keyDigitText}>{digit}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={styles.keyRow}>
+              <Pressable
+                onPress={handlePinDelete}
+                style={({ pressed }) => [
+                  styles.keyBtn,
+                  styles.keyActionBtn,
+                  pressed && styles.keyPressed,
+                ]}
+                hitSlop={8}
+              >
+                <Text style={styles.keyActionText}>⌫</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => handlePinDigit('0')}
+                style={({ pressed }) => [
+                  styles.keyBtn,
+                  pressed && styles.keyPressed,
+                ]}
+              >
+                <Text style={styles.keyDigitText}>0</Text>
+              </Pressable>
+
+              {(() => {
+                const activeLen =
+                  pinFlowStep === 'verify_current'
+                    ? currentPinInput.length
+                    : pinFlowStep === 'enter_new'
+                    ? newPinInput.length
+                    : confirmPinInput.length;
+                const canSubmit = activeLen >= 4 && activeLen <= 6;
+                return (
+                  <Pressable
+                    onPress={handlePinSubmit}
+                    disabled={!canSubmit || pinProcessing}
+                    style={({ pressed }) => [
+                      styles.keyBtn,
+                      styles.keyActionBtn,
+                      canSubmit ? styles.keySubmitActive : styles.keySubmitDisabled,
+                      pressed && canSubmit && styles.keyPressed,
+                    ]}
+                    hitSlop={8}
+                  >
+                    <Text
+                      style={[
+                        styles.keySubmitText,
+                        canSubmit
+                          ? styles.keySubmitTextActive
+                          : styles.keySubmitTextDisabled,
+                      ]}
+                    >
+                      {pinFlowStep === 'confirm_new' ? 'Save' : 'Next'}
+                    </Text>
+                  </Pressable>
+                );
+              })()}
+            </View>
+          </View>
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -845,6 +1201,177 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.xs,
     color: theme.colors.text,
     lineHeight: 18,
+  },
+  pinConfigRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: theme.spacing.xs,
+    gap: theme.spacing.md,
+  },
+  pinConfigInfo: {
+    flex: 1,
+  },
+  pinConfigTitle: {
+    fontSize: theme.fontSizes.sm,
+    fontWeight: '700',
+    color: theme.colors.text,
+    marginBottom: 2,
+  },
+  pinConfigSubtitle: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.textSubtle,
+    lineHeight: 18,
+  },
+  pinActionBtn: {
+    backgroundColor: theme.colors.surfaceMuted,
+    borderColor: theme.colors.accent,
+    borderWidth: 1,
+    borderRadius: theme.radii.sm,
+    paddingVertical: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.md,
+  },
+  pinActionBtnText: {
+    color: theme.colors.accent,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+  },
+  modalSafeArea: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  modalCancelBtn: {
+    paddingVertical: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.xs,
+  },
+  modalCancelText: {
+    color: theme.colors.textSubtle,
+    fontSize: theme.fontSizes.sm,
+    fontWeight: '600',
+  },
+  modalHeaderTitle: {
+    fontSize: theme.fontSizes.md,
+    fontWeight: '700',
+    color: theme.colors.text,
+  },
+  modalHeaderSpacer: {
+    width: 48,
+  },
+  modalBody: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: theme.spacing.lg,
+  },
+  pinStepTitle: {
+    fontSize: theme.fontSizes.md,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    color: theme.colors.accent,
+    marginBottom: theme.spacing.xs,
+  },
+  pinStepSubtitle: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.textSubtle,
+    marginBottom: theme.spacing.xl,
+    textAlign: 'center',
+  },
+  dotsRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.md,
+    marginBottom: theme.spacing.lg,
+  },
+  pinDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: theme.colors.border,
+    backgroundColor: 'transparent',
+  },
+  pinDotFilled: {
+    backgroundColor: theme.colors.accent,
+    borderColor: theme.colors.accent,
+  },
+  feedbackContainer: {
+    minHeight: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: theme.spacing.md,
+  },
+  pinErrorText: {
+    color: theme.colors.danger,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  pinSuccessText: {
+    color: theme.colors.accent,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  keypad: {
+    paddingHorizontal: theme.spacing.lg,
+    paddingBottom: theme.spacing.xl,
+    gap: theme.spacing.sm,
+  },
+  keyRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: theme.spacing.md,
+  },
+  keyBtn: {
+    width: 72,
+    height: 60,
+    borderRadius: theme.radii.md,
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  keyDigitText: {
+    fontSize: theme.fontSizes.lg,
+    fontWeight: '700',
+    color: theme.colors.text,
+  },
+  keyActionBtn: {
+    backgroundColor: theme.colors.surfaceMuted,
+  },
+  keyActionText: {
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.textSubtle,
+    fontWeight: '700',
+  },
+  keySubmitActive: {
+    backgroundColor: theme.colors.accent,
+    borderColor: theme.colors.accent,
+  },
+  keySubmitDisabled: {
+    opacity: 0.3,
+  },
+  keySubmitText: {
+    fontSize: theme.fontSizes.xs + 1,
+    fontWeight: '700',
+  },
+  keySubmitTextActive: {
+    color: theme.colors.background,
+  },
+  keySubmitTextDisabled: {
+    color: theme.colors.textSubtle,
+  },
+  keyPressed: {
+    opacity: 0.5,
   },
   buttonPressed: {
     opacity: 0.7,
