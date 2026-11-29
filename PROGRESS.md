@@ -51,6 +51,8 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 
 - Added Live Sensor X/Y/Z 3-decimal readout in `SecurityScreen.tsx` using `expo-sensors` Accelerometer, subscribed only while screen is focused (`useFocusEffect`) and `AppState === 'active'`, properly cleaned up on blur or unmount.
 
+- Extended `ShakeDetector` with `getState()` returning `'Idle' | 'Spike' | 'Double-shake'`. Added live acceleration magnitude, net deviation from 1g baseline, visual gesture state badge, and detected double-shake counter to `SecurityScreen.tsx` using `motion.ts` and `shakeDetector.ts`.
+
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
 - Note on pacing rule: `~/wait.sh` was not present in environment; shell sleep timers are avoided per agent instructions to maintain efficient progress and autonomous execution.

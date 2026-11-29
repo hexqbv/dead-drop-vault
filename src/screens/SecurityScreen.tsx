@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,14 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Accelerometer } from 'expo-sensors';
 import { theme } from '../theme';
+import { magnitude, lowPass, netDeviation } from '../services/motion';
+import {
+  ShakeDetector,
+  ShakeState,
+  SENSITIVITY_THRESHOLDS,
+  DEFAULT_SHAKE_CONFIG,
+} from '../services/shakeDetector';
+import { getSettings } from '../storage/settings';
 
 interface SensorData {
   x: number;
@@ -26,6 +34,13 @@ export default function SecurityScreen() {
     (AppState.currentState ?? 'active') as AppStateStatus
   );
   const [sensorData, setSensorData] = useState<SensorData>({ x: 0, y: 0, z: 0 });
+  const [magnitudeVal, setMagnitudeVal] = useState<number>(1.0);
+  const [netDeviationVal, setNetDeviationVal] = useState<number>(0.0);
+  const [shakeState, setShakeState] = useState<ShakeState>('Idle');
+  const [doubleShakeCount, setDoubleShakeCount] = useState<number>(0);
+
+  const detectorRef = useRef<ShakeDetector>(new ShakeDetector());
+  const prevMagRef = useRef<number>(1.0);
 
   // Listen to AppState changes
   useEffect(() => {
@@ -44,13 +59,50 @@ export default function SecurityScreen() {
         return;
       }
 
+      let isSubscribed = true;
+
+      // Sync detector settings with stored user preferences
+      getSettings()
+        .then((s) => {
+          if (isSubscribed) {
+            const threshold =
+              SENSITIVITY_THRESHOLDS[s.sensitivity] ?? DEFAULT_SHAKE_CONFIG.threshold;
+            detectorRef.current.updateConfig({
+              threshold,
+              minGapMs: s.minGapMs,
+              maxGapMs: s.maxGapMs,
+              cooldownMs: s.cooldownMs,
+            });
+          }
+        })
+        .catch(() => {});
+
       Accelerometer.setUpdateInterval(50);
       const subscription = Accelerometer.addListener(({ x, y, z }) => {
         setSensorData({ x, y, z });
+
+        const rawMag = magnitude(x, y, z);
+        const smoothedMag = lowPass(prevMagRef.current, rawMag, 0.5);
+        prevMagRef.current = smoothedMag;
+
+        const dev = netDeviation(smoothedMag);
+        const now = Date.now();
+
+        const triggered = detectorRef.current.update(dev, now);
+        if (triggered) {
+          setDoubleShakeCount((c) => c + 1);
+        }
+
+        setMagnitudeVal(smoothedMag);
+        setNetDeviationVal(dev);
+        setShakeState(detectorRef.current.getState(now));
       });
 
       return () => {
+        isSubscribed = false;
         subscription.remove();
+        detectorRef.current.reset();
+        setShakeState('Idle');
       };
     }, [appState])
   );
@@ -95,6 +147,50 @@ export default function SecurityScreen() {
               <View style={styles.sensorCol}>
                 <Text style={styles.sensorLabel}>Z AXIS</Text>
                 <Text style={styles.sensorValue}>{sensorData.z.toFixed(3)}</Text>
+              </View>
+            </View>
+
+            <View style={styles.horizontalDivider} />
+
+            <View style={styles.sensorRow}>
+              <View style={styles.sensorCol}>
+                <Text style={styles.sensorLabel}>MAGNITUDE</Text>
+                <Text style={styles.sensorValue}>{magnitudeVal.toFixed(3)}g</Text>
+              </View>
+              <View style={styles.sensorDivider} />
+              <View style={styles.sensorCol}>
+                <Text style={styles.sensorLabel}>NET DEVIATION</Text>
+                <Text style={styles.sensorValue}>{netDeviationVal.toFixed(3)}g</Text>
+              </View>
+            </View>
+
+            <View style={styles.horizontalDivider} />
+
+            <View style={styles.sensorRow}>
+              <View style={styles.sensorCol}>
+                <Text style={styles.sensorLabel}>GESTURE STATE</Text>
+                <View
+                  style={[
+                    styles.stateBadge,
+                    shakeState === 'Double-shake' && styles.stateBadgeActive,
+                    shakeState === 'Spike' && styles.stateBadgeSpike,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.stateBadgeText,
+                      shakeState === 'Double-shake' && styles.stateBadgeTextActive,
+                      shakeState === 'Spike' && styles.stateBadgeTextSpike,
+                    ]}
+                  >
+                    {shakeState}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.sensorDivider} />
+              <View style={styles.sensorCol}>
+                <Text style={styles.sensorLabel}>DOUBLE-SHAKES</Text>
+                <Text style={styles.counterValue}>{doubleShakeCount}</Text>
               </View>
             </View>
           </View>
@@ -205,18 +301,58 @@ const styles = StyleSheet.create({
     height: 36,
     backgroundColor: theme.colors.border,
   },
+  horizontalDivider: {
+    height: 1,
+    backgroundColor: theme.colors.border,
+    marginVertical: theme.spacing.sm,
+  },
   sensorLabel: {
     fontSize: theme.fontSizes.xs,
     fontWeight: '600',
     color: theme.colors.textSubtle,
     letterSpacing: 0.8,
     marginBottom: 4,
+    textAlign: 'center',
   },
   sensorValue: {
     fontSize: theme.fontSizes.md,
     fontWeight: '700',
     color: theme.colors.text,
     fontVariant: ['tabular-nums'],
+  },
+  counterValue: {
+    fontSize: theme.fontSizes.lg,
+    fontWeight: '800',
+    color: theme.colors.accent,
+    fontVariant: ['tabular-nums'],
+  },
+  stateBadge: {
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 4,
+    borderRadius: theme.radii.xs,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  stateBadgeActive: {
+    backgroundColor: 'rgba(34, 197, 94, 0.15)',
+    borderColor: theme.colors.accent,
+  },
+  stateBadgeSpike: {
+    backgroundColor: 'rgba(234, 179, 8, 0.15)',
+    borderColor: '#eab308',
+  },
+  stateBadgeText: {
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '700',
+    color: theme.colors.textSubtle,
+    textTransform: 'uppercase',
+  },
+  stateBadgeTextActive: {
+    color: theme.colors.accent,
+  },
+  stateBadgeTextSpike: {
+    color: '#eab308',
   },
   placeholderText: {
     fontSize: theme.fontSizes.sm,

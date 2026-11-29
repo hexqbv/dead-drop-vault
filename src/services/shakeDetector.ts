@@ -1,5 +1,7 @@
 import { DEFAULT_SETTINGS, ShakeSensitivity } from '../storage/settings';
 
+export type ShakeState = 'Idle' | 'Spike' | 'Double-shake';
+
 export interface ShakeDetectorConfig {
   threshold: number;
   minGapMs: number;
@@ -88,6 +90,22 @@ export class ShakeDetector {
   public reset(): void {
     this.firstShakeTime = null;
     this.cooldownUntil = 0;
+  }
+
+  /**
+   * Returns current high-level gesture state:
+   * - 'Double-shake': during post-detection cooldown period
+   * - 'Spike': first shake registered, waiting for second shake within maxGapMs
+   * - 'Idle': resting baseline, no active shake gesture in progress
+   */
+  public getState(nowMs: number = Date.now()): ShakeState {
+    if (nowMs < this.cooldownUntil) {
+      return 'Double-shake';
+    }
+    if (this.firstShakeTime !== null && nowMs - this.firstShakeTime <= this.config.maxGapMs) {
+      return 'Spike';
+    }
+    return 'Idle';
   }
 
   /**
