@@ -47,6 +47,8 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Added AsyncStorage caching for the last successful cue with `fetchedAt`, immediate launch restoration from cache followed by network refresh, and offline indicator label in `CueCard`.
 - Installed `@react-native-community/netinfo`, wired automatic cue re-fetching on foreground AppState active (throttled to at most once per 5 minutes), reconnect re-fetching when returning from offline, in-flight request deduplication, and list pull-to-refresh sync.
 
+- Added Sensor & Security screen (`src/screens/SecurityScreen.tsx`) and route (`app/security.tsx`) with header back button, accessible from the Vault header button, structured with scrollable sections for Live Sensor, Gesture, Second Factor, and Auto-lock.
+
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
 - Note on pacing rule: `~/wait.sh` was not present in environment; shell sleep timers are avoided per agent instructions to maintain efficient progress and autonomous execution.

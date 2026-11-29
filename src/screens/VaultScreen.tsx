@@ -185,29 +185,42 @@ export default function VaultScreen() {
               <Text style={styles.headerSubtitle}>SECURE FIELD REPOSITORY</Text>
               <Text style={styles.headerTitle}>Dead Drop Vault</Text>
             </View>
-            {!isUnlocked ? (
+            <View style={styles.headerButtons}>
               <Pressable
                 style={({ pressed }) => [
-                  styles.unlockButton,
+                  styles.securityButton,
                   pressed && styles.buttonPressed,
                 ]}
-                onPress={() => router.push('/unlock')}
+                onPress={() => router.push('/security')}
                 hitSlop={8}
               >
-                <Text style={styles.unlockButtonText}>Unlock</Text>
+                <Text style={styles.securityButtonText}>Security</Text>
               </Pressable>
-            ) : (
-              <Pressable
-                style={({ pressed }) => [
-                  styles.unlockButton,
-                  pressed && styles.buttonPressed,
-                ]}
-                onPress={() => lock()}
-                hitSlop={8}
-              >
-                <Text style={styles.unlockButtonText}>Lock</Text>
-              </Pressable>
-            )}
+
+              {!isUnlocked ? (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.unlockButton,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  onPress={() => router.push('/unlock')}
+                  hitSlop={8}
+                >
+                  <Text style={styles.unlockButtonText}>Unlock</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.unlockButton,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  onPress={() => lock()}
+                  hitSlop={8}
+                >
+                  <Text style={styles.unlockButtonText}>Lock</Text>
+                </Pressable>
+              )}
+            </View>
           </View>
 
           <View style={styles.actionRow}>
@@ -368,6 +381,25 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: theme.colors.text,
     letterSpacing: -0.5,
+  },
+  headerButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
+  },
+  securityButton: {
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: theme.radii.xs,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    alignSelf: 'flex-start',
+  },
+  securityButtonText: {
+    color: theme.colors.textSubtle,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: '600',
   },
   unlockButton: {
     backgroundColor: theme.colors.surfaceMuted,
