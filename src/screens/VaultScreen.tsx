@@ -19,7 +19,7 @@ import { CueCard } from '../components/CueCard';
 import { useLock } from '../hooks/LockContext';
 import { useDoubleShake } from '../hooks/useDoubleShake';
 import { tick, success } from '../services/haptics';
-import { fetchCue, CueData } from '../services/cue';
+import { fetchCue, getCachedCue, CueData } from '../services/cue';
 
 export default function VaultScreen() {
   const router = useRouter();
@@ -31,22 +31,37 @@ export default function VaultScreen() {
   const [cue, setCue] = useState<CueData | null>(null);
   const [cueLoading, setCueLoading] = useState(true);
   const [cueError, setCueError] = useState<string | null>(null);
+  const [isOffline, setIsOffline] = useState(false);
 
   const loadCue = useCallback(async () => {
-    setCueLoading(true);
     setCueError(null);
     const res = await fetchCue();
     if (res.ok) {
       setCue(res.cue);
       setCueError(null);
+      setIsOffline(false);
     } else {
-      setCueError(res.error);
+      if (res.cachedCue) {
+        setCue(res.cachedCue);
+        setIsOffline(true);
+        setCueError(null);
+      } else {
+        setIsOffline(true);
+        setCueError(res.error);
+      }
     }
     setCueLoading(false);
   }, []);
 
   useEffect(() => {
-    loadCue();
+    // On launch show cached cue immediately, then refresh
+    getCachedCue().then((cached) => {
+      if (cached) {
+        setCue(cached.cue);
+        setCueLoading(false);
+      }
+      loadCue();
+    });
   }, [loadCue]);
 
   const loadVaultNotes = useCallback(async () => {
@@ -197,9 +212,13 @@ export default function VaultScreen() {
                 cue={cue}
                 loading={cueLoading}
                 error={cueError}
-                onRetry={loadCue}
+                onRetry={() => {
+                  setCueLoading(true);
+                  loadCue();
+                }}
                 onSaveAsNote={handleSaveCueAsNote}
                 isUnlocked={isUnlocked}
+                isOffline={isOffline}
               />
             }
             renderItem={({ item }) => (

@@ -44,6 +44,7 @@ Successfully implemented Units 4 through 15 for the Dead Drop Vault React Native
 - Added visible save status state machine (`idle` → `Saving…` → `Saved` → `Failed to save` with Retry Pressable), preserving drafts on failure without navigating away, and ensured `saveNote` rejects properly on invalid payload or write errors.
 - Created cue fetch service (`src/services/cue.ts`) calling GET `https://dummyjson.com/quotes/random` with an 8s AbortController timeout, returning typed `{ ok: true, cue } | { ok: false, error }`, never throwing, sending no note data.
 - Built `CueCard` component (`src/components/CueCard.tsx`) rendered in Vault FlatList header with loading, error/retry, quote/author states, and "+ Save as note" action (enabled when unlocked).
+- Added AsyncStorage caching for the last successful cue with `fetchedAt`, immediate launch restoration from cache followed by network refresh, and offline indicator label in `CueCard`.
 
 ## Blocked / notes
 - Installed `@react-native-async-storage/async-storage` and `expo-sensors` using `--legacy-peer-deps` due to React 19.3.0 / React-DOM upstream peer constraints.
