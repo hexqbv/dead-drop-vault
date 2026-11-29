@@ -39,6 +39,16 @@ Notifications.setNotificationHandler({
   },
 });
 
+export function extractNoteIdFromResponse(
+  response: Notifications.NotificationResponse | null | undefined
+): string | null {
+  if (!response) return null;
+  const data = response.notification.request.content.data;
+  return data && typeof data === 'object' && 'noteId' in data
+    ? (data as { noteId: string }).noteId
+    : null;
+}
+
 export const NOTIFICATION_CHANNEL_ID = 'dead-drop-reminders';
 
 export async function setupNotificationChannel(): Promise<void> {

@@ -347,8 +347,8 @@ export default function ComposeScreen() {
               {saveStatus === 'saving'
                 ? 'Saving…'
                 : saveStatus === 'saved'
-                ? 'Saved'
-                : 'Save'}
+                  ? 'Saved'
+                  : 'Save'}
             </Text>
           </Pressable>
         </View>
@@ -647,10 +647,10 @@ export default function ComposeScreen() {
                   {saveStatus === 'saving'
                     ? 'Saving…'
                     : saveStatus === 'saved'
-                    ? 'Saved'
-                    : saveStatus === 'failed'
-                    ? 'Retry Save'
-                    : 'Update Note'}
+                      ? 'Saved'
+                      : saveStatus === 'failed'
+                        ? 'Retry Save'
+                        : 'Update Note'}
                 </Text>
               </Pressable>
             </View>
@@ -680,10 +680,10 @@ export default function ComposeScreen() {
                   {saveStatus === 'saving'
                     ? 'Saving…'
                     : saveStatus === 'saved'
-                    ? 'Saved'
-                    : saveStatus === 'failed'
-                    ? 'Retry Save'
-                    : 'Store Note'}
+                      ? 'Saved'
+                      : saveStatus === 'failed'
+                        ? 'Retry Save'
+                        : 'Store Note'}
                 </Text>
               </Pressable>
             </View>

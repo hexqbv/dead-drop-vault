@@ -23,6 +23,8 @@ interface LockContextType {
   resumeAutoLock: () => void;
   remainingSeconds: number | null;
   resetIdleTimer: () => void;
+  pendingNoteId: string | null;
+  setPendingNoteId: (id: string | null) => void;
 }
 
 const LockContext = createContext<LockContextType | undefined>(undefined);
@@ -30,6 +32,7 @@ const LockContext = createContext<LockContextType | undefined>(undefined);
 export function LockProvider({ children }: { children: ReactNode }) {
   const [isUnlocked, setIsUnlocked] = useState<boolean>(false);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const [pendingNoteId, setPendingNoteId] = useState<string | null>(null);
   const suspendCountRef = useRef<number>(0);
   const timeoutLimitRef = useRef<number | null>(null);
 
@@ -164,6 +167,8 @@ export function LockProvider({ children }: { children: ReactNode }) {
         resumeAutoLock,
         remainingSeconds,
         resetIdleTimer,
+        pendingNoteId,
+        setPendingNoteId,
       }}
     >
       <View

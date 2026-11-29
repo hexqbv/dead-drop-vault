@@ -4,10 +4,17 @@ import { View, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { theme } from '../src/theme';
 import { LockProvider } from '../src/hooks/LockContext';
+import { useNotificationObserver } from '../src/hooks/useNotificationObserver';
+
+function NotificationWatcher() {
+  useNotificationObserver();
+  return null;
+}
 
 export default function RootLayout() {
   return (
     <LockProvider>
+      <NotificationWatcher />
       <View style={styles.container}>
         <StatusBar style="light" />
         <Stack
